@@ -34,7 +34,7 @@ jobs:
       - name: Build
         run: dotnet build TKRPP.sln --configuration Release --no-restore
 
-      - name: Run tests (UT-01..UT-05 + API)
+      - name: Run tests (from UT-01 to UT-05 + API)
         run: >-
           dotnet test TKRPP.sln
           --configuration Release --no-build
