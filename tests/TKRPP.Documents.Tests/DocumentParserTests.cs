@@ -25,7 +25,7 @@ public sealed class DocumentParserTests
         Assert.NotNull(result.Text);
         Assert.False(string.IsNullOrWhiteSpace(result.Text));
 
-        Assert.Contains("sorting", result.Text, StringComparison.Ordinal);
+        Assert.Contains("ЭТОГО СЛОВА НЕТ В ДОКУМЕНТЕ", result.Text, StringComparison.Ordinal);
         Assert.Contains("algorithms", result.Text, StringComparison.Ordinal);
         Assert.Contains("structures", result.Text, StringComparison.Ordinal);
 
