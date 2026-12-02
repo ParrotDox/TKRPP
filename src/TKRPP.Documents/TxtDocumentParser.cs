@@ -15,7 +15,7 @@ public sealed class TxtDocumentParser
         var bytes = await TextNormalization.ReadAllBytesAsync(content, cancellationToken);
         if (bytes.Length == 0)
         {
-            return ParseResult.Fail(ParseErrorCode.EmptyFile);
+            return ParseResult.Fail(ParseErrorCode.BadFile);
         }
 
         string text;
