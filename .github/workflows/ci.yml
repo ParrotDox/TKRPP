@@ -14,6 +14,11 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
 jobs:
   build-and-test:
     name: build-and-test
@@ -28,14 +33,25 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
       - name: Restore dependencies
         run: dotnet restore TKRPP.sln
 
       - name: Build
         run: dotnet build TKRPP.sln --configuration Release --no-restore
 
+      - name: Check formatting
+        run: dotnet format TKRPP.sln --verify-no-changes --no-restore --verbosity minimal
+
       - name: Run tests (UT-01..UT-05 + API)
-        run: >-
+        run: >
           dotnet test TKRPP.sln
           --configuration Release --no-build
           --logger "trx;LogFilePrefix=tests"
