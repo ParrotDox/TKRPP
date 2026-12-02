@@ -1,5 +1,5 @@
 # ТКРПП — приложение для автоматизации конспектирования учебных материалов на основе ИИ
-
+[![CI](https://github.com/ParrotDox/TKRPP/actions/workflows/ci.yml/badge.svg)](https://github.com/ParrotDox/TKRPP/actions/workflows/ci.yml)
 ## Документация
 
 | Раздел | Файлы |
