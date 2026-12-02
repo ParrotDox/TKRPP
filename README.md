@@ -15,6 +15,14 @@
 | Бэклог продукта (лаб. № 4) | [docs/planning/backlog.md](docs/planning/backlog.md) |
 | План спринта 1 — цель, задачи, story points (лаб. № 4) | [docs/planning/sprint-01.md](docs/planning/sprint-01.md) |
 | Тестирование: сценарии, E2E, unit-спецификации (лаб. № 5) | [docs/testing.md](docs/testing.md) |
+| CI/CD: пайплайн, процесс ветвления, отчёт (лаб. № 6) | [docs/lab-06-ci-cd.md](docs/lab-06-ci-cd.md) |
+
+## CI/CD
+
+- Изменения вносятся в коротких ветках и вливаются в `development` только через pull request — [CONTRIBUTING.md](CONTRIBUTING.md).
+- Пайплайн [`.github/workflows/ci.yml`](.github/workflows/ci.yml) на каждый PR и push в `main`/`development`: restore → build (Release) → проверка форматирования → `dotnet test` → артефакт с результатами тестов.
+- Статус последнего прогона — [Actions](https://github.com/ParrotDox/TKRPP/actions/workflows/ci.yml), он же виден в PR как проверка `build-and-test`.
+
 
 ## Запуск
 
