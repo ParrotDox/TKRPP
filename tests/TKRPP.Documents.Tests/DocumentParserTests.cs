@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Text;
 
 namespace TKRPP.Documents.Tests;
-
+// For CI/CD test
 /// <summary>
 /// Unit-тесты парсера документов по docs/testing.md (UT-01…UT-05) и проверки
 /// заявленных ограничений модуля (строгий UTF-8, BOM, расширения, скорость).
