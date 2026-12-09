@@ -1,6 +1,6 @@
 openapi: "3.0.3"
 info:
-  title: "TKRPP — API конспектирования"
+  title: "TKRPP – API конспектирования"
   version: "1.0.0"
   description: "Контракт MVP для браузера и локального ASP.NET Core. Разбор файла доступен по адресу спринта 1. Операции /api/v1 проектируются для спринта 2."
 servers:
@@ -12,7 +12,7 @@ paths:
     post:
       summary: "Извлечь текст из учебного файла"
       operationId: "parseDocument"
-      description: "US-03-02. Существующий маршрут. Один файл PDF или TXT, переданный в поле file. Лимит тела multipart-запроса составляет 26 214 400 байт вместе со служебными полями. OCR не предусмотрен."
+      description: "US-03-02. Существующий маршрут. Один файл PDF или TXT, переданный в поле file. Лимит тела multipart-запроса составляет 25 Мб (26 214 400 байт) вместе со служебными полями. OCR не предусмотрен."
       requestBody:
         required: true
         content:
@@ -27,7 +27,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ParseResponse"
         "400":
-          description: "ERR_NO_FILE — файл отсутствует или форма не читается. ERR_UNSUPPORTED_FORMAT — расширение не поддерживается. ERR_BAD_FILE — файл повреждён. ERR_EMPTY_FILE — файл пуст. ERR_NO_TEXT — извлекаемого текста нет."
+          description: "ERR_NO_FILE – файл отсутствует или форма не читается. ERR_UNSUPPORTED_FORMAT – расширение не поддерживается. ERR_BAD_FILE – файл повреждён. ERR_EMPTY_FILE – файл пуст. ERR_NO_TEXT – извлекаемого текста нет."
           content:
             "application/json":
               schema:
@@ -36,7 +36,7 @@ paths:
                 error: "ERR_NO_FILE"
                 message: "Файл не передан."
         "413":
-          description: "ERR_TOO_LARGE — Превышен допустимый размер запроса."
+          description: "ERR_TOO_LARGE – Превышен допустимый размер запроса."
           content:
             "application/json":
               schema:
@@ -45,7 +45,7 @@ paths:
                 error: "ERR_TOO_LARGE"
                 message: "Превышен допустимый размер запроса."
         "500":
-          description: "ERR_INTERNAL — Внутренняя ошибка сервера."
+          description: "ERR_INTERNAL – Внутренняя ошибка сервера."
           content:
             "application/json":
               schema:
@@ -53,7 +53,7 @@ paths:
               example:
                 error: "ERR_INTERNAL"
                 message: "Внутренняя ошибка сервера."
-  "/api/v1/generations":
+  "/api/v1/generate":
     post:
       summary: "Сгенерировать черновик карточки"
       operationId: "generateCard"
@@ -72,7 +72,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/CardDraft"
         "400":
-          description: "ERR_VALIDATION — Проверьте обязательные поля, длину и формат значений."
+          description: "ERR_VALIDATION – Проверьте обязательные поля, длину и формат значений."
           content:
             "application/json":
               schema:
@@ -81,7 +81,7 @@ paths:
                 error: "ERR_VALIDATION"
                 message: "Проверьте обязательные поля, длину и формат значений."
         "500":
-          description: "ERR_INTERNAL — Внутренняя ошибка сервера."
+          description: "ERR_INTERNAL – Внутренняя ошибка сервера."
           content:
             "application/json":
               schema:
@@ -90,7 +90,7 @@ paths:
                 error: "ERR_INTERNAL"
                 message: "Внутренняя ошибка сервера."
         "502":
-          description: "ERR_NETWORK — внешний сервис недоступен или вернул отказ. ERR_AI_RESPONSE — ответ ИИ не соответствует схеме карточки."
+          description: "ERR_NETWORK – внешний сервис недоступен или вернул отказ. ERR_AI_RESPONSE – ответ ИИ не соответствует схеме карточки."
           content:
             "application/json":
               schema:
@@ -105,7 +105,7 @@ paths:
                     error: "ERR_AI_RESPONSE"
                     message: "Сервис ИИ вернул неполную карточку."
         "504":
-          description: "ERR_TIMEOUT — Сервис ИИ не ответил за отведённое время (30 секунд)."
+          description: "ERR_TIMEOUT – Сервис ИИ не ответил за отведённое время (30 секунд)."
           content:
             "application/json":
               schema:
@@ -126,7 +126,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Library"
         "500":
-          description: "ERR_INTERNAL — Внутренняя ошибка сервера."
+          description: "ERR_INTERNAL – Внутренняя ошибка сервера."
           content:
             "application/json":
               schema:
@@ -153,7 +153,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Deck"
         "400":
-          description: "ERR_VALIDATION — Проверьте обязательные поля, длину и формат значений."
+          description: "ERR_VALIDATION – Проверьте обязательные поля, длину и формат значений."
           content:
             "application/json":
               schema:
@@ -162,7 +162,7 @@ paths:
                 error: "ERR_VALIDATION"
                 message: "Проверьте обязательные поля, длину и формат значений."
         "500":
-          description: "ERR_INTERNAL — Внутренняя ошибка сервера."
+          description: "ERR_INTERNAL – Внутренняя ошибка сервера."
           content:
             "application/json":
               schema:
@@ -185,7 +185,7 @@ paths:
         "204":
           description: "Колода удалена, карточки сохранены. Тела ответа нет."
         "400":
-          description: "ERR_VALIDATION — Проверьте обязательные поля, длину и формат значений."
+          description: "ERR_VALIDATION – Проверьте обязательные поля, длину и формат значений."
           content:
             "application/json":
               schema:
@@ -194,7 +194,7 @@ paths:
                 error: "ERR_VALIDATION"
                 message: "Проверьте обязательные поля, длину и формат значений."
         "404":
-          description: "ERR_NOT_FOUND — Колода или карточка не найдена."
+          description: "ERR_NOT_FOUND – Колода или карточка не найдена."
           content:
             "application/json":
               schema:
@@ -203,7 +203,7 @@ paths:
                 error: "ERR_NOT_FOUND"
                 message: "Колода или карточка не найдена."
         "500":
-          description: "ERR_INTERNAL — Внутренняя ошибка сервера."
+          description: "ERR_INTERNAL – Внутренняя ошибка сервера."
           content:
             "application/json":
               schema:
@@ -236,7 +236,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Deck"
         "400":
-          description: "ERR_VALIDATION — Проверьте обязательные поля, длину и формат значений."
+          description: "ERR_VALIDATION – Проверьте обязательные поля, длину и формат значений."
           content:
             "application/json":
               schema:
@@ -245,7 +245,7 @@ paths:
                 error: "ERR_VALIDATION"
                 message: "Проверьте обязательные поля, длину и формат значений."
         "404":
-          description: "ERR_NOT_FOUND — Колода или карточка не найдена."
+          description: "ERR_NOT_FOUND – Колода или карточка не найдена."
           content:
             "application/json":
               schema:
@@ -254,7 +254,7 @@ paths:
                 error: "ERR_NOT_FOUND"
                 message: "Колода или карточка не найдена."
         "500":
-          description: "ERR_INTERNAL — Внутренняя ошибка сервера."
+          description: "ERR_INTERNAL – Внутренняя ошибка сервера."
           content:
             "application/json":
               schema:
@@ -281,7 +281,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Card"
         "400":
-          description: "ERR_VALIDATION — Проверьте обязательные поля, длину и формат значений."
+          description: "ERR_VALIDATION – Проверьте обязательные поля, длину и формат значений."
           content:
             "application/json":
               schema:
@@ -290,7 +290,7 @@ paths:
                 error: "ERR_VALIDATION"
                 message: "Проверьте обязательные поля, длину и формат значений."
         "404":
-          description: "ERR_NOT_FOUND — Колода или карточка не найдена."
+          description: "ERR_NOT_FOUND – Колода или карточка не найдена."
           content:
             "application/json":
               schema:
@@ -299,7 +299,7 @@ paths:
                 error: "ERR_NOT_FOUND"
                 message: "Колода или карточка не найдена."
         "500":
-          description: "ERR_INTERNAL — Внутренняя ошибка сервера."
+          description: "ERR_INTERNAL – Внутренняя ошибка сервера."
           content:
             "application/json":
               schema:
@@ -322,7 +322,7 @@ paths:
         "204":
           description: "Карточка удалена. Тела ответа нет."
         "400":
-          description: "ERR_VALIDATION — Проверьте обязательные поля, длину и формат значений."
+          description: "ERR_VALIDATION – Проверьте обязательные поля, длину и формат значений."
           content:
             "application/json":
               schema:
@@ -331,7 +331,7 @@ paths:
                 error: "ERR_VALIDATION"
                 message: "Проверьте обязательные поля, длину и формат значений."
         "404":
-          description: "ERR_NOT_FOUND — Колода или карточка не найдена."
+          description: "ERR_NOT_FOUND – Колода или карточка не найдена."
           content:
             "application/json":
               schema:
@@ -340,7 +340,7 @@ paths:
                 error: "ERR_NOT_FOUND"
                 message: "Колода или карточка не найдена."
         "500":
-          description: "ERR_INTERNAL — Внутренняя ошибка сервера."
+          description: "ERR_INTERNAL – Внутренняя ошибка сервера."
           content:
             "application/json":
               schema:

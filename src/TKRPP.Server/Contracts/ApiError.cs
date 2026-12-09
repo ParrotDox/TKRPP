@@ -7,7 +7,7 @@ public sealed record HealthResponse(string Status);
 public sealed record ParseResponse(string Text);
 
 /// <summary>
-/// Тело любой ошибки API. <see cref="Message"/> — готовый текст для показа пользователю.
+/// Тело любой ошибки API. <see cref="Message"/> – готовый текст для показа пользователю.
 /// </summary>
 public sealed record ApiError(string Error, string Message);
 
@@ -44,7 +44,7 @@ public static class ApiErrors
         ApiErrorCodes.NoText, "Не удалось извлечь текст из файла.");
 
     public static ApiError TooLargeError { get; } = new(
-        ApiErrorCodes.TooLarge, "Файл больше 25 МБ.");
+        ApiErrorCodes.TooLarge, "Файл больше 25 Мб.");
 
     public static ApiError InternalError { get; } = new(
         ApiErrorCodes.Internal, "Внутренняя ошибка сервера.");

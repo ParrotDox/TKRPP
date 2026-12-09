@@ -76,7 +76,7 @@
             <!-- Зона загрузки -->
             <div class="upload-zone" id="dropZone">
                 <p>Перетащите файл сюда или нажмите для выбора</p>
-                <p style="font-size: 0.9rem; color: #7f8c8d;">Поддерживаются PDF и TXT (до 25 МБ)</p>
+                <p style="font-size: 0.9rem; color: #7f8c8d;">Поддерживаются PDF и TXT (до 25 Мб)</p>
                 <input type="file" id="fileInput" accept=".pdf,.txt">
             </div>
             <p id="fileName" style="margin-top: 0.5rem; font-weight: 500;"></p>
@@ -140,7 +140,7 @@
 
         function handleFile(file) {
             selectedFile = file;
-            fileNameDisplay.textContent = `Выбран: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} МБ)`;
+            fileNameDisplay.textContent = `Выбран: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} Мб)`;
             parseBtn.disabled = false;
             hideStates();
         }

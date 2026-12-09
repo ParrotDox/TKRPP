@@ -2,7 +2,7 @@ namespace TKRPP.Documents;
 
 /// <summary>
 /// Точка входа модуля: выбирает парсер по расширению файла (без учёта регистра).
-/// Поддерживаются <c>.txt</c> и <c>.pdf</c>, остальное — <see cref="ParseErrorCode.UnsupportedFormat"/>.
+/// Поддерживаются <c>.txt</c> и <c>.pdf</c>, остальное – <see cref="ParseErrorCode.UnsupportedFormat"/>.
 /// </summary>
 public sealed class DocumentParser : IDocumentParser
 {

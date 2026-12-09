@@ -7,7 +7,7 @@ namespace TKRPP.Server.Endpoints;
 
 public static class ApiEndpoints
 {
-    /// <summary>Предельный размер загружаемого файла — 25 МБ.</summary>
+    /// <summary>Предельный размер загружаемого файла – 25 Мб.</summary>
     public const long MaxUploadBytes = 25L * 1024 * 1024;
 
     /// <summary>Имя поля multipart-формы, в котором приходит файл.</summary>

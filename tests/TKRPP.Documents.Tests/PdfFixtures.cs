@@ -26,7 +26,7 @@ internal static class PdfFixtures
         return builder.Build();
     }
 
-    /// <summary>PDF без текстового слоя — аналог скана, распознавать который модуль не умеет.</summary>
+    /// <summary>PDF без текстового слоя – аналог скана, распознавать который модуль не умеет.</summary>
     public static byte[] CreateWithoutTextLayer()
     {
         var builder = new PdfDocumentBuilder();
