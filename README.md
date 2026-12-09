@@ -14,6 +14,8 @@
 | Обоснование выбора технологий (лаб. № 3) | [docs/architecture/technologies.md](docs/architecture/technologies.md) |
 | Бэклог продукта (лаб. № 4) | [docs/planning/backlog.md](docs/planning/backlog.md) |
 | План спринта 1 — цель, задачи, story points (лаб. № 4) | [docs/planning/sprint-01.md](docs/planning/sprint-01.md) |
+| Контракт API (лаб. № 7) | [openapi.yaml](openapi.yaml) · [Отчёт](docs/miscellaneous/LR7_TKRPP.docx) |
+| План спринта 2 и задания участникам | [docs/planning/sprint-02.md](docs/planning/sprint-02.md) |
 | Тестирование: сценарии, E2E, unit-спецификации (лаб. № 5) | [docs/testing.md](docs/testing.md) |
 
 ## Запуск

@@ -1,0 +1,543 @@
+openapi: "3.0.3"
+info:
+  title: "TKRPP — API конспектирования"
+  version: "1.0.0"
+  description: "Контракт MVP для браузера и локального ASP.NET Core. Разбор файла доступен по адресу спринта 1. Операции /api/v1 проектируются для спринта 2."
+servers:
+  - url: "http://localhost:5000"
+    description: "Локальный сервер"
+security: []
+paths:
+  "/api/parse":
+    post:
+      summary: "Извлечь текст из учебного файла"
+      operationId: "parseDocument"
+      description: "US-03-02. Существующий маршрут. Один файл PDF или TXT, переданный в поле file. Лимит тела multipart-запроса составляет 26 214 400 байт вместе со служебными полями. OCR не предусмотрен."
+      requestBody:
+        required: true
+        content:
+          "multipart/form-data":
+            schema:
+              $ref: "#/components/schemas/Upload"
+      responses:
+        "200":
+          description: "Текст извлечён. Переводы строк нормализованы к LF."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ParseResponse"
+        "400":
+          description: "ERR_NO_FILE — файл отсутствует или форма не читается. ERR_UNSUPPORTED_FORMAT — расширение не поддерживается. ERR_BAD_FILE — файл повреждён. ERR_EMPTY_FILE — файл пуст. ERR_NO_TEXT — извлекаемого текста нет."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error: "ERR_NO_FILE"
+                message: "Файл не передан."
+        "413":
+          description: "ERR_TOO_LARGE — Превышен допустимый размер запроса."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error: "ERR_TOO_LARGE"
+                message: "Превышен допустимый размер запроса."
+        "500":
+          description: "ERR_INTERNAL — Внутренняя ошибка сервера."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error: "ERR_INTERNAL"
+                message: "Внутренняя ошибка сервера."
+  "/api/v1/generations":
+    post:
+      summary: "Сгенерировать черновик карточки"
+      operationId: "generateCard"
+      description: "US-03-01, US-03-03. Передаётся извлечённый текст и параметры. Сервер возвращает готовый черновик синхронно и не записывает его в SQLite."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/GenerationRequest"
+      responses:
+        "200":
+          description: "Черновик готов."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CardDraft"
+        "400":
+          description: "ERR_VALIDATION — Проверьте обязательные поля, длину и формат значений."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error: "ERR_VALIDATION"
+                message: "Проверьте обязательные поля, длину и формат значений."
+        "500":
+          description: "ERR_INTERNAL — Внутренняя ошибка сервера."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error: "ERR_INTERNAL"
+                message: "Внутренняя ошибка сервера."
+        "502":
+          description: "ERR_NETWORK — внешний сервис недоступен или вернул отказ. ERR_AI_RESPONSE — ответ ИИ не соответствует схеме карточки."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              examples:
+                network:
+                  value:
+                    error: "ERR_NETWORK"
+                    message: "Сервис ИИ недоступен."
+                invalid:
+                  value:
+                    error: "ERR_AI_RESPONSE"
+                    message: "Сервис ИИ вернул неполную карточку."
+        "504":
+          description: "ERR_TIMEOUT — Сервис ИИ не ответил за отведённое время (30 секунд)."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error: "ERR_TIMEOUT"
+                message: "Сервис ИИ не ответил за отведённое время (30 секунд)."
+  "/api/v1/library":
+    get:
+      summary: "Получить колоды и карточки"
+      operationId: "getLibrary"
+      description: "US-0N, US-01-03. Возвращает полный снимок локальной библиотеки. Клиент открывает карточки по id и отображает карточки колоды в порядке cardIds."
+      responses:
+        "200":
+          description: "Снимок библиотеки. Пустая библиотека возвращает два пустых массива."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Library"
+        "500":
+          description: "ERR_INTERNAL — Внутренняя ошибка сервера."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error: "ERR_INTERNAL"
+                message: "Внутренняя ошибка сервера."
+  "/api/v1/decks":
+    post:
+      summary: "Создать колоду"
+      operationId: "createDeck"
+      description: "US-01-01. Создаёт колоду с пустым списком карточек."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/DeckCreate"
+      responses:
+        "201":
+          description: "Колода создана."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Deck"
+        "400":
+          description: "ERR_VALIDATION — Проверьте обязательные поля, длину и формат значений."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error: "ERR_VALIDATION"
+                message: "Проверьте обязательные поля, длину и формат значений."
+        "500":
+          description: "ERR_INTERNAL — Внутренняя ошибка сервера."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error: "ERR_INTERNAL"
+                message: "Внутренняя ошибка сервера."
+  "/api/v1/decks/{deckId}":
+    delete:
+      summary: "Удалить колоду"
+      operationId: "deleteDeck"
+      description: "US-01-01. Атомарно удаляет колоду и её связи с карточками. Все карточки остаются в общем хранилище. Связи с другими колодами сохраняются."
+      parameters:
+        - name: "deckId"
+          in: "path"
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "204":
+          description: "Колода удалена, карточки сохранены. Тела ответа нет."
+        "400":
+          description: "ERR_VALIDATION — Проверьте обязательные поля, длину и формат значений."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error: "ERR_VALIDATION"
+                message: "Проверьте обязательные поля, длину и формат значений."
+        "404":
+          description: "ERR_NOT_FOUND — Колода или карточка не найдена."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error: "ERR_NOT_FOUND"
+                message: "Колода или карточка не найдена."
+        "500":
+          description: "ERR_INTERNAL — Внутренняя ошибка сервера."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error: "ERR_INTERNAL"
+                message: "Внутренняя ошибка сервера."
+  "/api/v1/decks/{deckId}/cards":
+    put:
+      summary: "Заменить состав колоды"
+      operationId: "replaceDeckCards"
+      description: "US-01-03. cardIds задаёт весь состав в порядке отображения. Добавление дописывает идентификаторы в конец, исключение убирает идентификатор из списка. Пустой массив очищает колоду. Карточки остаются в общем хранилище. Повтор одного запроса оставляет тот же состав."
+      parameters:
+        - name: "deckId"
+          in: "path"
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/DeckCardsUpdate"
+      responses:
+        "200":
+          description: "Колода с обновлённым составом."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Deck"
+        "400":
+          description: "ERR_VALIDATION — Проверьте обязательные поля, длину и формат значений."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error: "ERR_VALIDATION"
+                message: "Проверьте обязательные поля, длину и формат значений."
+        "404":
+          description: "ERR_NOT_FOUND — Колода или карточка не найдена."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error: "ERR_NOT_FOUND"
+                message: "Колода или карточка не найдена."
+        "500":
+          description: "ERR_INTERNAL — Внутренняя ошибка сервера."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error: "ERR_INTERNAL"
+                message: "Внутренняя ошибка сервера."
+  "/api/v1/cards":
+    post:
+      summary: "Сохранить сгенерированную карточку"
+      operationId: "saveCard"
+      description: "US-03-05, US-01-03. По подтверждению сохраняет карточку в общем хранилище и добавляет её в конец каждой выбранной колоды. Пустой deckIds означает сохранение только в общем хранилище. Запись и добавление в колоды выполняются атомарно."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/CardCreate"
+      responses:
+        "201":
+          description: "Карточка сохранена."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Card"
+        "400":
+          description: "ERR_VALIDATION — Проверьте обязательные поля, длину и формат значений."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error: "ERR_VALIDATION"
+                message: "Проверьте обязательные поля, длину и формат значений."
+        "404":
+          description: "ERR_NOT_FOUND — Колода или карточка не найдена."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error: "ERR_NOT_FOUND"
+                message: "Колода или карточка не найдена."
+        "500":
+          description: "ERR_INTERNAL — Внутренняя ошибка сервера."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error: "ERR_INTERNAL"
+                message: "Внутренняя ошибка сервера."
+  "/api/v1/cards/{cardId}":
+    delete:
+      summary: "Уничтожить карточку"
+      operationId: "deleteCard"
+      description: "US-02-03. Удаляет карточку из общего хранилища и из всех колод в одной транзакции."
+      parameters:
+        - name: "cardId"
+          in: "path"
+          required: true
+          schema:
+            $ref: "#/components/schemas/Id"
+      responses:
+        "204":
+          description: "Карточка удалена. Тела ответа нет."
+        "400":
+          description: "ERR_VALIDATION — Проверьте обязательные поля, длину и формат значений."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error: "ERR_VALIDATION"
+                message: "Проверьте обязательные поля, длину и формат значений."
+        "404":
+          description: "ERR_NOT_FOUND — Колода или карточка не найдена."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error: "ERR_NOT_FOUND"
+                message: "Колода или карточка не найдена."
+        "500":
+          description: "ERR_INTERNAL — Внутренняя ошибка сервера."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error: "ERR_INTERNAL"
+                message: "Внутренняя ошибка сервера."
+components:
+  schemas:
+    Id:
+      type: "string"
+      format: "uuid"
+      example: "0e382d4c-9100-4be2-9dc1-d408ffc6f946"
+    Upload:
+      type: "object"
+      additionalProperties: false
+      required: ["file"]
+      properties:
+        file:
+          type: "string"
+          format: "binary"
+    ParseResponse:
+      type: "object"
+      additionalProperties: false
+      required: ["text"]
+      properties:
+        text:
+          type: "string"
+          minLength: 1
+          example: "Вода испаряется под действием тепла."
+    PromptSettings:
+      type: "object"
+      additionalProperties: false
+      properties:
+        detailLevel:
+          type: "string"
+          enum: ["brief","detailed"]
+          default: "brief"
+        writingStyle:
+          type: "string"
+          enum: ["conversational","formal"]
+          default: "formal"
+        outputFormat:
+          type: "string"
+          enum: ["conspect","qa"]
+          default: "conspect"
+        userPrompt:
+          type: "string"
+          maxLength: 2000
+          default: ""
+          example: "Объясни термин «конденсация»."
+    GenerationRequest:
+      type: "object"
+      additionalProperties: false
+      required: ["text"]
+      properties:
+        text:
+          type: "string"
+          minLength: 1
+          maxLength: 20000
+          example: "Вода испаряется под действием тепла."
+          description: "Непустой текст после удаления крайних пробелов. Максимум 20 000 символов Unicode."
+        promptSettings:
+          $ref: "#/components/schemas/PromptSettings"
+    CardDraft:
+      type: "object"
+      additionalProperties: false
+      required: ["topic","summary","conspect","tasks","keywords"]
+      properties:
+        topic:
+          type: "string"
+          minLength: 1
+          example: "Круговорот воды"
+        summary:
+          type: "string"
+          minLength: 1
+          example: "Вода переходит из одного состояния в другое."
+        conspect:
+          type: "string"
+          minLength: 1
+          example: "Испарение сменяется конденсацией и выпадением осадков."
+        tasks:
+          type: "array"
+          items:
+            type: "string"
+            minLength: 1
+            example: "Объясните, как образуются облака."
+        keywords:
+          type: "array"
+          items:
+            type: "string"
+            minLength: 1
+            example: "конденсация"
+    CardCreate:
+      type: "object"
+      additionalProperties: false
+      required: ["draft","deckIds"]
+      properties:
+        draft:
+          $ref: "#/components/schemas/CardDraft"
+        deckIds:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/Id"
+          uniqueItems: true
+    Card:
+      type: "object"
+      additionalProperties: false
+      required: ["id","topic","summary","conspect","tasks","keywords"]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        topic:
+          type: "string"
+          minLength: 1
+          example: "Круговорот воды"
+        summary:
+          type: "string"
+          minLength: 1
+          example: "Вода переходит из одного состояния в другое."
+        conspect:
+          type: "string"
+          minLength: 1
+          example: "Испарение сменяется конденсацией и выпадением осадков."
+        tasks:
+          type: "array"
+          items:
+            type: "string"
+            minLength: 1
+            example: "Объясните, как образуются облака."
+        keywords:
+          type: "array"
+          items:
+            type: "string"
+            minLength: 1
+            example: "конденсация"
+    DeckCreate:
+      type: "object"
+      additionalProperties: false
+      required: ["name"]
+      properties:
+        name:
+          type: "string"
+          minLength: 1
+          maxLength: 100
+          example: "География"
+          description: "Название после удаления крайних пробелов должно быть непустым."
+    Deck:
+      type: "object"
+      additionalProperties: false
+      required: ["id","name","cardIds"]
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        name:
+          type: "string"
+          minLength: 1
+          maxLength: 100
+          example: "География"
+        cardIds:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/Id"
+          uniqueItems: true
+    DeckCardsUpdate:
+      type: "object"
+      additionalProperties: false
+      required: ["cardIds"]
+      properties:
+        cardIds:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/Id"
+          uniqueItems: true
+    Library:
+      type: "object"
+      additionalProperties: false
+      required: ["decks","cards"]
+      properties:
+        decks:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/Deck"
+        cards:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/Card"
+    ApiError:
+      type: "object"
+      additionalProperties: false
+      required: ["error","message"]
+      properties:
+        error:
+          type: "string"
+          minLength: 1
+          example: "ERR_VALIDATION"
+        message:
+          type: "string"
+          minLength: 1
+          example: "Проверьте обязательные поля."
