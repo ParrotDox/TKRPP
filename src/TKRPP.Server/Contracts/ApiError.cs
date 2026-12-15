@@ -23,6 +23,7 @@ public static class ApiErrorCodes
     public const string Network = "ERR_NETWORK";
     public const string AiResponse = "ERR_AI_RESPONSE";
     public const string Timeout = "ERR_TIMEOUT";
+    public const string NotFound = "ERR_NOT_FOUND";
     public const string Internal = "ERR_INTERNAL";
 }
 
@@ -65,16 +66,21 @@ public static class ApiErrors
     public static ApiError AiNotConfiguredError { get; } = new(
         ApiErrorCodes.Internal, "Сервис ИИ не настроен.");
 
+    public static ApiError NotFoundError { get; } = new(
+        ApiErrorCodes.NotFound, "Колода или карточка не найдена.");
+
     public static ApiError InternalError { get; } = new(
         ApiErrorCodes.Internal, "Внутренняя ошибка сервера.");
+
+    public static IResult Validation() => Fail(StatusCodes.Status400BadRequest, ValidationError);
+
+    public static IResult NotFound() => Fail(StatusCodes.Status404NotFound, NotFoundError);
 
     public static IResult NoFile() => Fail(StatusCodes.Status400BadRequest, NoFileError);
 
     public static IResult UnsupportedFormat() => Fail(StatusCodes.Status400BadRequest, UnsupportedFormatError);
 
     public static IResult TooLarge() => Fail(StatusCodes.Status413PayloadTooLarge, TooLargeError);
-
-    public static IResult Validation() => Fail(StatusCodes.Status400BadRequest, ValidationError);
 
     public static IResult Network() => Fail(StatusCodes.Status502BadGateway, NetworkError);
 
