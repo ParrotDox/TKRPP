@@ -3,196 +3,134 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>ТКРПП</title>
-    <style>
-        /* Базовые стили и адаптивность (T-01: страница тянется по ширине) */
-        body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 0; display: flex; flex-direction: column; min-height: 100vh; background: #f5f5f5; }
-        
-        /* T-06: Шапка и меню */
-        header { background: #2c3e50; color: white; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; }
-        nav button { background: none; border: none; color: #bdc3c7; font-size: 1rem; cursor: pointer; padding: 0.5rem 1rem; }
-        nav button.active { color: white; border-bottom: 2px solid #3498db; }
-        nav button:hover { color: white; }
-
-        main { flex: 1; padding: 2rem; max-width: 1200px; margin: 0 auto; width: 100%; box-sizing: border-box; }
-        .view { display: none; }
-        .view.active { display: block; }
-
-        /* T-06: Состояния */
-        .state-empty { color: #7f8c8d; text-align: center; padding: 2rem; border: 2px dashed #bdc3c7; border-radius: 8px; }
-        .state-loading { color: #2980b9; text-align: center; padding: 2rem; font-weight: bold; }
-        .state-error { color: #c0392b; background: #fadbd8; padding: 1rem; border-radius: 8px; margin-top: 1rem; display: none; }
-        .state-error.visible { display: block; }
-
-        /* T-01: Вёрстка экрана генерации */
-        .upload-zone { border: 2px dashed #3498db; border-radius: 8px; padding: 2rem; text-align: center; background: #ebf5fb; cursor: pointer; transition: background 0.2s; }
-        .upload-zone:hover, .upload-zone.dragover { background: #d4e6f1; }
-        .upload-zone input { display: none; }
-        
-        .params-group { margin-top: 1.5rem; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
-        .params-group label { display: block; margin-bottom: 0.5rem; font-weight: 500; }
-        .params-group input, .params-group select, .params-group textarea { width: 100%; padding: 0.5rem; border: 1px solid #bdc3c7; border-radius: 4px; box-sizing: border-box; }
-        
-        .btn-primary { background: #3498db; color: white; border: none; padding: 0.75rem 1.5rem; border-radius: 4px; cursor: pointer; font-size: 1rem; margin-top: 1.5rem; }
-        .btn-primary:disabled { background: #95a5a6; cursor: not-allowed; }
-
-        .result-area { margin-top: 1.5rem; background: white; border: 1px solid #bdc3c7; border-radius: 8px; padding: 1rem; min-height: 150px; white-space: pre-wrap; word-wrap: break-word; }
-
-        /* T-06: Моки колод */
-        .mock-deck { background: white; padding: 1rem; border-radius: 8px; margin-bottom: 1rem; border-left: 4px solid #2ecc71; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-    </style>
+    <title>ТКРПП — SummaryHelper</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-    <!-- T-06: Шапка и навигация -->
-    <header>
-        <h1 style="margin: 0; font-size: 1.5rem;">SummaryHelper</h1>
+    <header class="app-header">
+        <h1>SummaryHelper</h1>
         <nav>
-            <button class="nav-btn active" data-target="home-view">Главная</button>
-            <button class="nav-btn" data-target="generate-view">Генерация</button>
+            <button class="nav-btn active" data-target="home">Главная</button>
+            <button class="nav-btn" data-target="generate">Генерация</button>
         </nav>
+        <span id="modeBadge" class="mode-badge" hidden></span>
     </header>
 
     <main>
-        <!-- T-06: Главный экран с моками и состояниями -->
+        <!-- Главный экран: колоды и общая библиотека карточек -->
         <section id="home-view" class="view active">
-            <h2>Мои колоды</h2>
-            <div class="mock-deck">
-                <h3>Математический анализ (Мок)</h3>
-                <p>Карточек: 15 | Последнее обновление: сегодня</p>
+            <div class="view-header">
+                <div>
+                    <h2>Мои колоды</h2>
+                    <p class="muted">Организуйте карточки по темам и управляйте колодами.</p>
+                </div>
+                <button class="btn-primary" id="createDeckBtn" type="button">Создать колоду</button>
             </div>
-            <div class="mock-deck">
-                <h3>История России (Мок)</h3>
-                <p>Карточек: 42 | Последнее обновление: вчера</p>
+            <div id="decksContainer"></div>
+
+            <div class="section-heading">
+                <h2>Библиотека карточек</h2>
+                <p class="muted">Все сохранённые карточки. Откройте карточку, чтобы просмотреть её или уничтожить.</p>
             </div>
-            <div class="state-empty" style="margin-top: 2rem;">
-                <p>Состояние «Пусто»: Здесь будут новые колоды.</p>
-            </div>
+            <div id="cardsContainer"></div>
         </section>
 
-        <!-- T-01: Экран генерации -->
+        <!-- Экран генерации карточки -->
         <section id="generate-view" class="view">
-            <h2>Загрузка и генерация</h2>
-            
-            <!-- Зона загрузки -->
-            <div class="upload-zone" id="dropZone">
-                <p>Перетащите файл сюда или нажмите для выбора</p>
-                <p style="font-size: 0.9rem; color: #7f8c8d;">Поддерживаются PDF и TXT (до 25 Мб)</p>
-                <input type="file" id="fileInput" accept=".pdf,.txt">
-            </div>
-            <p id="fileName" style="margin-top: 0.5rem; font-weight: 500;"></p>
-
-            <!-- Параметры генерации (резерв под T-01) -->
-            <div class="params-group">
+            <div class="view-header">
                 <div>
-                    <label>Стиль изложения</label>
-                    <select id="styleParam">
-                        <option>Краткий конспект</option>
-                        <option>Подробный разбор</option>
-                        <option>Тезисно</option>
-                    </select>
-                </div>
-                <div>
-                    <label>Дополнительный промпт</label>
-                    <input type="text" id="promptParam" placeholder="Например: выдели основные формулы">
+                    <h2>Генерация карточки</h2>
+                    <p class="muted">Загрузите PDF или TXT, настройте параметры и получите черновик от ИИ.</p>
                 </div>
             </div>
 
-            <button class="btn-primary" id="parseBtn" disabled>Извлечь текст</button>
+            <div class="panel">
+                <h3>1. Учебный материал</h3>
+                <div class="upload-zone" id="dropZone" role="button" tabindex="0">
+                    <p>Перетащите файл сюда или нажмите для выбора</p>
+                    <p class="hint">Поддерживаются PDF и TXT (до 25 Мб)</p>
+                    <input type="file" id="fileInput" accept=".pdf,.txt">
+                </div>
+                <div class="file-row">
+                    <span id="fileName" class="file-name">Файл не выбран</span>
+                    <button id="clearFileBtn" class="btn-link" type="button" hidden>Очистить</button>
+                </div>
+                <button id="parseBtn" class="btn-primary" type="button" disabled>Извлечь текст</button>
+                <div id="parseLoading" class="state-loading" hidden>Обработка файла...</div>
+                <div id="parseError" class="state-error" hidden role="alert"></div>
 
-            <!-- Состояния и результат -->
-            <div id="loadingState" class="state-loading" style="display: none;">Обработка файла...</div>
-            <div id="errorState" class="state-error"></div>
-            
-            <div class="result-area" id="resultArea" style="display: none;">
-                <strong>Извлечённый текст:</strong>
-                <div id="textContent" style="margin-top: 0.5rem; color: #2c3e50;"></div>
+                <div id="extractedPanel" class="result-area" hidden>
+                    <div class="result-header">
+                        <strong>Извлечённый текст</strong>
+                        <span id="textLength" class="muted"></span>
+                    </div>
+                    <div id="textContent" class="text-content"></div>
+                    <button id="generateBtn" class="btn-primary" type="button">Сгенерировать карточку</button>
+                </div>
             </div>
+
+            <div class="panel settings-panel">
+                <h3>2. Настройки генерации</h3>
+                <div class="params-group">
+                    <fieldset class="radio-group">
+                        <legend>Уровень детализации</legend>
+                        <label><input type="radio" name="detailLevel" value="brief" checked> Кратко</label>
+                        <label><input type="radio" name="detailLevel" value="detailed"> Подробно</label>
+                    </fieldset>
+                    <fieldset class="radio-group">
+                        <legend>Стиль написания</legend>
+                        <label><input type="radio" name="writingStyle" value="formal" checked> Официальный</label>
+                        <label><input type="radio" name="writingStyle" value="conversational"> Разговорный</label>
+                    </fieldset>
+                    <fieldset class="radio-group">
+                        <legend>Формат вывода</legend>
+                        <label><input type="radio" name="outputFormat" value="conspect" checked> Конспект</label>
+                        <label><input type="radio" name="outputFormat" value="qa"> Вопрос-ответ</label>
+                    </fieldset>
+                </div>
+                <div class="prompt-field">
+                    <label for="userPrompt">Пользовательский промпт</label>
+                    <textarea id="userPrompt" maxlength="2000" rows="3" placeholder="Например: добавь простой пример из жизни"></textarea>
+                    <div class="hint"><span id="promptCounter">0</span> / 2000</div>
+                </div>
+            </div>
+
+            <div id="generationLoading" class="state-loading" hidden>Генерация карточки... Ожидание может занять до 30 секунд.</div>
+            <div id="generationError" class="state-error generation-error" hidden role="alert">
+                <p id="generationErrorText"></p>
+                <button id="retryGenerateBtn" class="btn-secondary" type="button">Повторить генерацию</button>
+            </div>
+
+            <div id="draftPreview" class="panel draft-preview" hidden></div>
+        </section>
+
+        <!-- Экран колоды -->
+        <section id="deck-view" class="view">
+            <button class="btn-link back-btn" id="deckBackBtn" type="button">← Назад к главной</button>
+            <div class="view-header">
+                <div>
+                    <h2 id="deckTitle"></h2>
+                    <p id="deckMeta" class="muted"></p>
+                </div>
+                <div class="header-actions">
+                    <button class="btn-secondary" id="addCardsBtn" type="button">Добавить карточку</button>
+                    <button class="btn-danger" id="deleteDeckBtn" type="button">Удалить колоду</button>
+                </div>
+            </div>
+            <div id="deckCardsContainer"></div>
+        </section>
+
+        <!-- Экран карточки -->
+        <section id="card-view" class="view">
+            <button class="btn-link back-btn" id="cardBackBtn" type="button">← Назад</button>
+            <div id="cardDetailContainer"></div>
         </section>
     </main>
 
-    <script>
-        // T-06: Переключение вкладок
-        document.querySelectorAll('.nav-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-                document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-                btn.classList.add('active');
-                document.getElementById(btn.dataset.target).classList.add('active');
-            });
-        });
+    <div id="modalRoot" hidden></div>
+    <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 
-        // T-01: Drag-and-drop и выбор файла
-        const dropZone = document.getElementById('dropZone');
-        const fileInput = document.getElementById('fileInput');
-        const fileNameDisplay = document.getElementById('fileName');
-        const parseBtn = document.getElementById('parseBtn');
-        let selectedFile = null;
-
-        dropZone.addEventListener('click', () => fileInput.click());
-        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
-        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
-        dropZone.addEventListener('drop', (e) => {
-            e.preventDefault();
-            dropZone.classList.remove('dragover');
-            if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
-        });
-        fileInput.addEventListener('change', () => { if (fileInput.files.length) handleFile(fileInput.files[0]); });
-
-        function handleFile(file) {
-            selectedFile = file;
-            fileNameDisplay.textContent = `Выбран: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} Мб)`;
-            parseBtn.disabled = false;
-            hideStates();
-        }
-
-        // T-04: Отправка файла на /api/parse и обработка ответа
-        parseBtn.addEventListener('click', async () => {
-            if (!selectedFile) return;
-
-            showLoading(true);
-            hideStates();
-
-            const formData = new FormData();
-            formData.append('file', selectedFile); // Имя поля 'file' строго по контракту
-
-            try {
-                const response = await fetch('/api/parse', {
-                    method: 'POST',
-                    body: formData
-                });
-
-                const data = await response.json();
-
-                if (response.ok) {
-                    // Успех: показываем текст
-                    document.getElementById('textContent').textContent = data.text;
-                    document.getElementById('resultArea').style.display = 'block';
-                } else {
-                    // Ошибка: показываем сообщение из API
-                    showError(data.message || 'Неизвестная ошибка');
-                }
-            } catch (err) {
-                showError('Ошибка сети или сервер недоступен.');
-            } finally {
-                showLoading(false);
-            }
-        });
-
-        function showLoading(isLoading) {
-            document.getElementById('loadingState').style.display = isLoading ? 'block' : 'none';
-            parseBtn.disabled = isLoading;
-        }
-
-        function showError(message) {
-            const errorEl = document.getElementById('errorState');
-            errorEl.textContent = message;
-            errorEl.classList.add('visible');
-        }
-
-        function hideStates() {
-            document.getElementById('errorState').classList.remove('visible');
-            document.getElementById('resultArea').style.display = 'none';
-        }
-    </script>
+    <script src="/app.js"></script>
 </body>
 </html>
