@@ -32,3 +32,26 @@ dotnet run --project src/TKRPP.Server
 dotnet test
 ```
 
+### Генерация карточки (ИИ)
+
+`POST /api/v1/generate` вызывает OpenAI-совместимый Chat Completions API. Секретный ключ в репозиторий не записывается — настройки передаются переменными окружения:
+
+```powershell
+$env:Ai__ApiKey = "<ваш ключ>"
+$env:Ai__BaseUrl = "https://<провайдер>/v1"
+$env:Ai__Model = "<модель>"
+dotnet run --project src/TKRPP.Server
+```
+
+Дополнительно: `Ai__TimeoutSeconds` (по умолчанию 30) и `Ai__UseJsonMode` (по умолчанию `true`; укажите `false`, если провайдер не поддерживает `response_format: json_object`).
+
+Пример запроса:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:5000/api/v1/generate `
+  -ContentType "application/json" `
+  -Body '{"text":"Вода испаряется под действием тепла.","promptSettings":{"detailLevel":"brief","writingStyle":"formal","outputFormat":"conspect","userPrompt":""}}'
+```
+
+Если ключ, адрес или модель не заданы, сервер запускается, но маршрут возвращает `500 ERR_INTERNAL` с сообщением «Сервис ИИ не настроен.».
+
