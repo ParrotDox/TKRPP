@@ -150,18 +150,7 @@ public sealed class ApiEndpointsTests
 
     private static WebApplicationFactory<Program> CreateFactory(IDocumentParser? parser = null)
     {
-        var factory = new WebApplicationFactory<Program>();
-        if (parser is null)
-        {
-            return factory;
-        }
-
-        return factory.WithWebHostBuilder(builder =>
-            builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<IDocumentParser>();
-                services.AddSingleton(parser);
-            }));
+        return new TestWebApplicationFactory(parser);
     }
 
     private sealed class FakeDocumentParser(ParseResult result) : IDocumentParser
