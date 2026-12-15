@@ -2,7 +2,7 @@
     'use strict';
 
     const useMock = new URLSearchParams(window.location.search).get('mock') === '1';
-    const MAX_GENERATION_TEXT_LENGTH = 20000;
+    const MAX_GENERATION_TEXT_LENGTH = 200000;
 
     class ApiError extends Error {
         constructor(status, code, message) {
@@ -152,7 +152,7 @@
         async generateCard(payload) {
             await delay(700);
             const text = typeof payload?.text === 'string' ? payload.text.trim() : '';
-            if (!text || [...text].length > 20000) {
+            if (!text || [...text].length > MAX_GENERATION_TEXT_LENGTH) {
                 throw new ApiError(400, 'ERR_VALIDATION', 'Проверьте обязательные поля, длину и формат значений.');
             }
             const settings = payload.promptSettings || {};
