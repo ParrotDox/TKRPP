@@ -400,9 +400,9 @@ components:
         text:
           type: "string"
           minLength: 1
-          maxLength: 20000
+          maxLength: 50000
           example: "Вода испаряется под действием тепла."
-          description: "Непустой текст после удаления крайних пробелов. Максимум 20 000 символов Unicode."
+          description: "Непустой текст после удаления крайних пробелов. Максимум 50 000 символов Unicode."
         promptSettings:
           $ref: "#/components/schemas/PromptSettings"
     CardDraft:

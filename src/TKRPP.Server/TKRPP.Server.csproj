@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <ItemGroup>
+    <ProjectReference Include="..\TKRPP.AI\TKRPP.AI.csproj" />
     <ProjectReference Include="..\TKRPP.Documents\TKRPP.Documents.csproj" />
     <ProjectReference Include="..\TKRPP.Storage\TKRPP.Storage.csproj" />
   </ItemGroup>

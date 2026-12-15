@@ -20,6 +20,9 @@ public static class ApiErrorCodes
     public const string NoText = "ERR_NO_TEXT";
     public const string TooLarge = "ERR_TOO_LARGE";
     public const string Validation = "ERR_VALIDATION";
+    public const string Network = "ERR_NETWORK";
+    public const string AiResponse = "ERR_AI_RESPONSE";
+    public const string Timeout = "ERR_TIMEOUT";
     public const string NotFound = "ERR_NOT_FOUND";
     public const string Internal = "ERR_INTERNAL";
 }
@@ -51,6 +54,18 @@ public static class ApiErrors
     public static ApiError ValidationError { get; } = new(
         ApiErrorCodes.Validation, "Проверьте обязательные поля, длину и формат значений.");
 
+    public static ApiError NetworkError { get; } = new(
+        ApiErrorCodes.Network, "Сервис ИИ недоступен.");
+
+    public static ApiError AiResponseError { get; } = new(
+        ApiErrorCodes.AiResponse, "Сервис ИИ вернул неполную карточку.");
+
+    public static ApiError TimeoutError { get; } = new(
+        ApiErrorCodes.Timeout, "Сервис ИИ не ответил за отведённое время (30 секунд).");
+
+    public static ApiError AiNotConfiguredError { get; } = new(
+        ApiErrorCodes.Internal, "Сервис ИИ не настроен.");
+
     public static ApiError NotFoundError { get; } = new(
         ApiErrorCodes.NotFound, "Колода или карточка не найдена.");
 
@@ -66,6 +81,16 @@ public static class ApiErrors
     public static IResult UnsupportedFormat() => Fail(StatusCodes.Status400BadRequest, UnsupportedFormatError);
 
     public static IResult TooLarge() => Fail(StatusCodes.Status413PayloadTooLarge, TooLargeError);
+
+    public static IResult Network() => Fail(StatusCodes.Status502BadGateway, NetworkError);
+
+    public static IResult AiResponse() => Fail(StatusCodes.Status502BadGateway, AiResponseError);
+
+    public static IResult Timeout() => Fail(StatusCodes.Status504GatewayTimeout, TimeoutError);
+
+    public static IResult AiNotConfigured() => Fail(StatusCodes.Status500InternalServerError, AiNotConfiguredError);
+
+    public static IResult Internal() => Fail(StatusCodes.Status500InternalServerError, InternalError);
 
     public static IResult FromParseError(ParseErrorCode error) => error switch
     {
