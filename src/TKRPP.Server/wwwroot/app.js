@@ -2,6 +2,7 @@
     'use strict';
 
     const useMock = new URLSearchParams(window.location.search).get('mock') === '1';
+    const MAX_GENERATION_TEXT_LENGTH = 20000;
 
     class ApiError extends Error {
         constructor(status, code, message) {
@@ -986,7 +987,14 @@
         const extractedPanel = $('extractedPanel');
         extractedPanel.hidden = !g.extractedText;
         $('textContent').textContent = g.extractedText;
-        $('textLength').textContent = g.extractedText ? `${[...g.extractedText].length} символов` : '';
+        const textLength = g.extractedText ? [...g.extractedText].length : 0;
+        $('textLength').textContent = textLength ? `${textLength} символов` : '';
+        const limitWarning = $('textLimitWarning');
+        const isOverLimit = textLength > MAX_GENERATION_TEXT_LENGTH;
+        limitWarning.hidden = !isOverLimit;
+        limitWarning.textContent = isOverLimit
+            ? `Текст длиннее ${MAX_GENERATION_TEXT_LENGTH.toLocaleString('ru-RU')} символов: для генерации будет использована первая часть текста (${MAX_GENERATION_TEXT_LENGTH.toLocaleString('ru-RU')} символов).`
+            : '';
 
         const generateBtn = $('generateBtn');
         generateBtn.disabled = !g.extractedText || g.parsing || g.generating || g.saving;
@@ -1102,8 +1110,12 @@
         renderGenerateUI();
 
         try {
+            const textCharacters = [...g.extractedText];
+            const textForGeneration = textCharacters.length > MAX_GENERATION_TEXT_LENGTH
+                ? textCharacters.slice(0, MAX_GENERATION_TEXT_LENGTH).join('')
+                : g.extractedText;
             const payload = {
-                text: g.extractedText,
+                text: textForGeneration,
                 promptSettings: collectSettings(),
             };
             g.draft = await api.generateCard(payload);

@@ -326,6 +326,16 @@ button:disabled {
     line-height: 1.5;
 }
 
+.notice-warning {
+    color: #92400e;
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    border-radius: var(--radius);
+    padding: 0.65rem 0.85rem;
+    margin-bottom: 0.75rem;
+    font-size: 0.92rem;
+}
+
 /* Настройки */
 .params-group {
     display: grid;
