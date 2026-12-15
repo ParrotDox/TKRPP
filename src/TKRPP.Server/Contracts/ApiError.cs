@@ -19,6 +19,8 @@ public static class ApiErrorCodes
     public const string EmptyFile = "ERR_EMPTY_FILE";
     public const string NoText = "ERR_NO_TEXT";
     public const string TooLarge = "ERR_TOO_LARGE";
+    public const string Validation = "ERR_VALIDATION";
+    public const string NotFound = "ERR_NOT_FOUND";
     public const string Internal = "ERR_INTERNAL";
 }
 
@@ -46,8 +48,18 @@ public static class ApiErrors
     public static ApiError TooLargeError { get; } = new(
         ApiErrorCodes.TooLarge, "Файл больше 25 Мб.");
 
+    public static ApiError ValidationError { get; } = new(
+        ApiErrorCodes.Validation, "Проверьте обязательные поля, длину и формат значений.");
+
+    public static ApiError NotFoundError { get; } = new(
+        ApiErrorCodes.NotFound, "Колода или карточка не найдена.");
+
     public static ApiError InternalError { get; } = new(
         ApiErrorCodes.Internal, "Внутренняя ошибка сервера.");
+
+    public static IResult Validation() => Fail(StatusCodes.Status400BadRequest, ValidationError);
+
+    public static IResult NotFound() => Fail(StatusCodes.Status404NotFound, NotFoundError);
 
     public static IResult NoFile() => Fail(StatusCodes.Status400BadRequest, NoFileError);
 

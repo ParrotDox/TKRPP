@@ -28,6 +28,8 @@ dotnet run --project src/TKRPP.Server
 
 Приложение открывается на [http://localhost:5000](http://localhost:5000), проверка сервера – `/api/health`.
 
+База SQLite создаётся при первом запуске в `src/TKRPP.Server/data/tkrpp.db`. Путь можно переопределить настройкой `Storage:DatabasePath`.
+
 ```powershell
 dotnet test
 ```

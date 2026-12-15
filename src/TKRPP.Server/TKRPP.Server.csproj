@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\TKRPP.Documents\TKRPP.Documents.csproj" />
+    <ProjectReference Include="..\TKRPP.Storage\TKRPP.Storage.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
