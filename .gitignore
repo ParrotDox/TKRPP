@@ -30,6 +30,11 @@ coverage*.xml
 *.db-shm
 *.db-wal
 
+# Local secrets and launch script
+.env
+.env.local
+run-server.bat
+
 # OS
 Thumbs.db
 desktop.ini
