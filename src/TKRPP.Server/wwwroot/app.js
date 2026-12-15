@@ -2,7 +2,7 @@
     'use strict';
 
     const useMock = new URLSearchParams(window.location.search).get('mock') === '1';
-    const MAX_GENERATION_TEXT_LENGTH = 200000;
+    const MAX_GENERATION_TEXT_LENGTH = 50000;
 
     class ApiError extends Error {
         constructor(status, code, message) {

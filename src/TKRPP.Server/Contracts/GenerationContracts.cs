@@ -36,7 +36,7 @@ public sealed record CardDraftResponse(
 
 public static class GenerationRequestValidator
 {
-    public const int MaxTextLength = 200000;
+    public const int MaxTextLength = 50000;
     public const int MaxUserPromptLength = 2000;
 
     public static bool TryValidate(GenerationRequest? request, out GenerationInput? input)
