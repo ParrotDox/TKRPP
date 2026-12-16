@@ -177,10 +177,7 @@
                 topic: 'Круговорот воды в природе',
                 summary: 'Вода переходит из одного агрегатного состояния в другое под действием тепла и холода.',
                 conspect,
-                tasks: [
-                    'Объясните, как образуются облака.',
-                    'Приведите пример конденсации воды в быту.',
-                ],
+                tasks: [],
                 keywords: ['испарение', 'конденсация', 'осадки'],
             };
         },
@@ -357,6 +354,25 @@
         } else {
             state.library.decks.push(updatedDeck);
         }
+    }
+
+    // PUT replaces the full deck membership. Queue writes so each update uses the latest confirmed state.
+    let pendingLibraryChange = Promise.resolve();
+
+    function queueLibraryChange(change) {
+        const result = pendingLibraryChange.then(change);
+        pendingLibraryChange = result.catch(() => {});
+        return result;
+    }
+
+    function changeDeckCards(deckId, update) {
+        return queueLibraryChange(async () => {
+            const deck = getDeck(deckId);
+            if (!deck) throw new Error('Колода не найдена.');
+
+            const updatedDeck = await api.replaceDeckCards(deckId, update(deck.cardIds));
+            replaceDeck(updatedDeck);
+        });
     }
 
     function pluralCards(count) {
@@ -539,7 +555,7 @@
             confirmLabel: 'Удалить',
             cancelLabel: 'Отмена',
             danger: true,
-            onConfirm: async () => {
+            onConfirm: () => queueLibraryChange(async () => {
                 await api.deleteDeck(deckId);
                 state.library.decks = state.library.decks.filter((item) => item.id !== deckId);
                 state.generate.selectedDeckIds.delete(deckId);
@@ -552,7 +568,7 @@
                 } else if (state.currentView === 'generate') {
                     renderDraftPreview();
                 }
-            },
+            }),
         });
     }
 
@@ -566,7 +582,7 @@
             confirmLabel: 'Уничтожить',
             cancelLabel: 'Отмена',
             danger: true,
-            onConfirm: async () => {
+            onConfirm: () => queueLibraryChange(async () => {
                 await api.deleteCard(cardId);
                 state.library.cards = state.library.cards.filter((item) => item.id !== cardId);
                 for (const deck of state.library.decks) {
@@ -574,7 +590,7 @@
                 }
                 showToast(`Карточка «${card.topic}» уничтожена`, 'success');
                 navigateHome();
-            },
+            }),
         });
     }
 
@@ -635,9 +651,9 @@
                 if (!selected.length) {
                     throw new Error('Выберите хотя бы одну карточку.');
                 }
-                const newIds = [...deck.cardIds, ...selected.filter((id) => !deck.cardIds.includes(id))];
-                const updatedDeck = await api.replaceDeckCards(deck.id, newIds);
-                replaceDeck(updatedDeck);
+                await changeDeckCards(deck.id, (cardIds) => [
+                    ...cardIds, ...selected.filter((id) => !cardIds.includes(id)),
+                ]);
                 showToast('Карточки добавлены в колоду', 'success');
                 if (state.currentView === 'deck') {
                     renderDeckView();
@@ -880,13 +896,9 @@
     }
 
     async function removeCardFromDeck(deckId, cardId, button) {
-        const deck = getDeck(deckId);
-        if (!deck) return;
         if (button) button.disabled = true;
         try {
-            const newIds = deck.cardIds.filter((id) => id !== cardId);
-            const updatedDeck = await api.replaceDeckCards(deckId, newIds);
-            replaceDeck(updatedDeck);
+            await changeDeckCards(deckId, (cardIds) => cardIds.filter((id) => id !== cardId));
             showToast('Карточка убрана из колоды', 'success');
             if (state.currentView === 'deck') {
                 renderDeckView();
@@ -901,6 +913,10 @@
     }
 
     // ---------- Экран карточки ----------
+    function cardTextTitle(text) {
+        return text?.startsWith('Вопрос: ') ? 'Вопрос-ответ' : 'Конспект';
+    }
+
     function renderCardView() {
         const card = getCard(state.currentCardId);
         if (!card) {
@@ -928,19 +944,7 @@
         };
 
         addSection('Summary', el('p', 'detail-text', card.summary || '—'));
-        addSection('Конспект', el('div', 'detail-text pre-wrap', card.conspect || '—'));
-
-        if (Array.isArray(card.tasks) && card.tasks.length) {
-            const list = el('ul', 'detail-list');
-            card.tasks.forEach((task) => {
-                const item = el('li');
-                item.textContent = task;
-                list.append(item);
-            });
-            addSection('Задания', list);
-        } else {
-            addSection('Задания', el('p', 'muted', 'Заданий нет'));
-        }
+        addSection(cardTextTitle(card.conspect), el('div', 'detail-text pre-wrap', card.conspect || '—'));
 
         if (Array.isArray(card.keywords) && card.keywords.length) {
             const chips = el('div', 'keyword-chips');
@@ -1069,7 +1073,7 @@
 
     async function handleParse() {
         const g = state.generate;
-        if (!g.file || g.parsing || g.generating) return;
+        if (!g.file || g.parsing || g.generating || g.saving) return;
 
         g.parsing = true;
         g.parseError = '';
@@ -1099,7 +1103,7 @@
 
     async function handleGenerate() {
         const g = state.generate;
-        if (!g.extractedText || g.generating || g.parsing) return;
+        if (!g.extractedText || g.generating || g.parsing || g.saving) return;
 
         g.generating = true;
         g.generationError = '';
@@ -1170,22 +1174,7 @@
             createField('Summary', g.draft.summary),
         );
         preview.append(fields);
-        preview.append(createField('Конспект', g.draft.conspect, 'detail-text pre-wrap'));
-
-        const tasksSection = el('div', 'draft-field');
-        tasksSection.append(el('h3', '', 'Задания'));
-        if (Array.isArray(g.draft.tasks) && g.draft.tasks.length) {
-            const list = el('ul', 'detail-list');
-            g.draft.tasks.forEach((task) => {
-                const item = el('li');
-                item.textContent = task;
-                list.append(item);
-            });
-            tasksSection.append(list);
-        } else {
-            tasksSection.append(el('p', 'muted', 'Заданий нет'));
-        }
-        preview.append(tasksSection);
+        preview.append(createField(cardTextTitle(g.draft.conspect), g.draft.conspect, 'detail-text pre-wrap'));
 
         const keywordsSection = el('div', 'draft-field');
         keywordsSection.append(el('h3', '', 'Ключевые слова'));
@@ -1254,29 +1243,34 @@
 
     async function handleSaveDraft() {
         const g = state.generate;
-        if (!g.draft || g.saving || g.saved) return;
+        if (!g.draft || g.parsing || g.generating || g.saving || g.saved) return;
 
+        const draft = g.draft;
+        const deckIds = Array.from(g.selectedDeckIds);
         g.saving = true;
         g.saveError = '';
-        renderDraftPreview();
+        renderGenerateUI();
 
         try {
-            const deckIds = Array.from(g.selectedDeckIds);
-            const card = await api.saveCard(g.draft, deckIds);
-            if (!state.library.cards.some((item) => item.id === card.id)) {
-                state.library.cards.push(card);
-            }
-            for (const deckId of deckIds) {
-                const deck = getDeck(deckId);
-                if (deck && !deck.cardIds.includes(card.id)) {
-                    deck.cardIds.push(card.id);
+            await queueLibraryChange(async () => {
+                const card = await api.saveCard(draft, deckIds);
+                if (!state.library.cards.some((item) => item.id === card.id)) {
+                    state.library.cards.push(card);
                 }
-            }
-            g.saved = true;
-            g.savedCard = card;
+                for (const deckId of deckIds) {
+                    const deck = getDeck(deckId);
+                    if (deck && !deck.cardIds.includes(card.id)) {
+                        deck.cardIds.push(card.id);
+                    }
+                }
+                g.saved = true;
+                g.savedCard = card;
+            });
             showToast('Карточка сохранена', 'success');
             if (state.currentView === 'home') {
                 renderHome();
+            } else if (state.currentView === 'deck') {
+                renderDeckView();
             }
         } catch (err) {
             g.saveError = err && err.message
@@ -1284,7 +1278,7 @@
                 : 'Не удалось сохранить карточку. Попробуйте ещё раз.';
         } finally {
             g.saving = false;
-            renderDraftPreview();
+            renderGenerateUI();
         }
     }
 

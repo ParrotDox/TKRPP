@@ -6,15 +6,19 @@ namespace TKRPP.AI;
 /// </summary>
 public sealed class AiOptions
 {
+    public const int MaximumTimeoutSeconds = 300;
+
     public string? ApiKey { get; init; }
 
     public string? BaseUrl { get; init; }
 
     public string? Model { get; init; }
 
-    public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(30);
+    public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(MaximumTimeoutSeconds);
 
     public bool UseJsonMode { get; init; } = true;
+
+    public bool LogResponses { get; init; }
 
     public bool IsConfigured =>
         !string.IsNullOrWhiteSpace(ApiKey) &&

@@ -1,24 +1,29 @@
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace TKRPP.AI;
 
 /// <summary>
-/// Клиент OpenAI-совместимого Chat Completions API с таймаутом 30 секунд,
+/// Клиент OpenAI-совместимого Chat Completions API с настраиваемым таймаутом,
 /// валидацией ответа и преобразованием сбоев в <see cref="GenerationErrorCode"/>.
 /// </summary>
 public sealed class OpenAiCompatibleCardGenerator : ICardGenerator
 {
     private readonly HttpClient _httpClient;
     private readonly AiOptions _options;
+    private readonly ILogger<OpenAiCompatibleCardGenerator> _logger;
 
-    public OpenAiCompatibleCardGenerator(HttpClient httpClient, AiOptions options)
+    public OpenAiCompatibleCardGenerator(
+        HttpClient httpClient, AiOptions options, ILogger<OpenAiCompatibleCardGenerator>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(httpClient);
         ArgumentNullException.ThrowIfNull(options);
         _httpClient = httpClient;
         _options = options;
+        _logger = logger ?? NullLogger<OpenAiCompatibleCardGenerator>.Instance;
     }
 
     public async Task<GenerationResult> GenerateAsync(
@@ -59,7 +64,13 @@ public sealed class OpenAiCompatibleCardGenerator : ICardGenerator
             }
 
             var body = await response.Content.ReadAsStringAsync(timeoutCts.Token);
-            if (!AiResponseParser.TryParse(body, out var draft))
+            if (_options.LogResponses)
+            {
+                _logger.LogInformation("AI response from {Model} ({OutputFormat}, {DetailLevel}):\n{ResponseBody}",
+                    _options.Model, input.Preferences.OutputFormat, input.Preferences.DetailLevel, body);
+            }
+
+            if (!AiResponseParser.TryParse(body, input.Preferences.OutputFormat, out var draft))
             {
                 return GenerationResult.Fail(GenerationErrorCode.InvalidResponse);
             }

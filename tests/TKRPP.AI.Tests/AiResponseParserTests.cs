@@ -21,14 +21,14 @@ public sealed class AiResponseParserTests
             }
             """);
 
-        var parsed = AiResponseParser.TryParse(body, out var draft);
+        var parsed = AiResponseParser.TryParse(body, PreferenceValues.Conspect, out var draft);
 
         Assert.True(parsed);
         Assert.NotNull(draft);
         Assert.Equal("Круговорот воды", draft.Topic);
         Assert.Equal("Вода меняет состояние.", draft.Summary);
         Assert.Equal("Испарение, конденсация, осадки.", draft.Conspect);
-        Assert.Equal(["Объясните, как образуются облака."], draft.Tasks);
+        Assert.Empty(draft.Tasks);
         Assert.Equal(["конденсация", "осадки"], draft.Keywords);
     }
 
@@ -37,7 +37,7 @@ public sealed class AiResponseParserTests
     {
         var body = Envelope("```json\n" + ValidDraftJson + "\n```");
 
-        var parsed = AiResponseParser.TryParse(body, out var draft);
+        var parsed = AiResponseParser.TryParse(body, PreferenceValues.Conspect, out var draft);
 
         Assert.True(parsed);
         Assert.Equal("Круговорот воды", draft?.Topic);
@@ -46,14 +46,34 @@ public sealed class AiResponseParserTests
     [Fact]
     public void TryParse_EmptyArrays_AreAllowedByContract()
     {
-        var content = """{"topic":"Тема","summary":"Итог","conspect":"Конспект","tasks":[],"keywords":[]}""";
+        var content = """{"topic":"Тема","summary":"Итог","conspect":"Конспект","keywords":[]}""";
         var body = Envelope(content);
 
-        var parsed = AiResponseParser.TryParse(body, out var draft);
+        var parsed = AiResponseParser.TryParse(body, PreferenceValues.Conspect, out var draft);
 
         Assert.True(parsed);
         Assert.Empty(draft!.Tasks);
         Assert.Empty(draft.Keywords);
+    }
+
+    [Fact]
+    public void TryParse_ConspectWithExercises_DropsExercisesAndKeepsFollowingNotes()
+    {
+        var body = Envelope("""{"topic":"Тема","summary":"Итог","conspect":"Введение.\n### Задания\n- Решите задачу.\n### Итог\nГлавный вывод.","keywords":[]}""");
+
+        Assert.True(AiResponseParser.TryParse(body, PreferenceValues.Conspect, out var draft));
+        Assert.Equal("Введение.\n### Итог\nГлавный вывод.", draft.Conspect);
+        Assert.Empty(draft.Tasks);
+    }
+
+    [Theory]
+    [InlineData("""[]""")]
+    [InlineData("""[{"question":"Что происходит?"}]""")]
+    public void TryParse_QuestionAnswerWithoutAnswers_ReturnsFalse(string pairs)
+    {
+        var body = Envelope($$"""{"topic":"Тема","summary":"Итог","qa":{{pairs}},"keywords":[]}""");
+
+        Assert.False(AiResponseParser.TryParse(body, PreferenceValues.Qa, out _));
     }
 
     [Theory]
@@ -66,7 +86,7 @@ public sealed class AiResponseParserTests
     [InlineData("""{"error":"provider error"}""")]
     public void TryParse_InvalidEnvelope_ReturnsFalse(string body)
     {
-        var parsed = AiResponseParser.TryParse(body, out var draft);
+        var parsed = AiResponseParser.TryParse(body, PreferenceValues.Conspect, out var draft);
 
         Assert.False(parsed);
         Assert.Null(draft);
@@ -76,12 +96,9 @@ public sealed class AiResponseParserTests
     [InlineData("""{"summary":"s","conspect":"c","tasks":[],"keywords":[]}""")]
     [InlineData("""{"topic":"t","conspect":"c","tasks":[],"keywords":[]}""")]
     [InlineData("""{"topic":"t","summary":"s","tasks":[],"keywords":[]}""")]
-    [InlineData("""{"topic":"t","summary":"s","conspect":"c","keywords":[]}""")]
     [InlineData("""{"topic":"t","summary":"s","conspect":"c","tasks":[]}""")]
     [InlineData("""{"topic":"  ","summary":"s","conspect":"c","tasks":[],"keywords":[]}""")]
     [InlineData("""{"topic":"t","summary":null,"conspect":"c","tasks":[],"keywords":[]}""")]
-    [InlineData("""{"topic":"t","summary":"s","conspect":"c","tasks":"one","keywords":[]}""")]
-    [InlineData("""{"topic":"t","summary":"s","conspect":"c","tasks":[1],"keywords":[]}""")]
     [InlineData("""{"topic":"t","summary":"s","conspect":"c","tasks":[],"keywords":[" "] }""")]
     [InlineData("""[]""")]
     [InlineData("""{broken""")]
@@ -89,7 +106,7 @@ public sealed class AiResponseParserTests
     {
         var body = Envelope(content);
 
-        var parsed = AiResponseParser.TryParse(body, out var draft);
+        var parsed = AiResponseParser.TryParse(body, PreferenceValues.Conspect, out var draft);
 
         Assert.False(parsed);
         Assert.Null(draft);

@@ -8,7 +8,8 @@ namespace TKRPP.AI;
 /// </summary>
 public static class AiResponseParser
 {
-    public static bool TryParse(string responseBody, [NotNullWhen(true)] out CardDraft? draft)
+    public static bool TryParse(
+        string responseBody, string outputFormat, [NotNullWhen(true)] out CardDraft? draft)
     {
         draft = null;
         if (string.IsNullOrWhiteSpace(responseBody))
@@ -46,7 +47,7 @@ public static class AiResponseParser
             }
 
             using var document = JsonDocument.Parse(StripCodeFence(content));
-            return TryReadDraft(document.RootElement, out draft);
+            return TryReadDraft(document.RootElement, outputFormat, out draft);
         }
         catch (JsonException)
         {
@@ -54,7 +55,8 @@ public static class AiResponseParser
         }
     }
 
-    private static bool TryReadDraft(JsonElement root, [NotNullWhen(true)] out CardDraft? draft)
+    private static bool TryReadDraft(
+        JsonElement root, string outputFormat, [NotNullWhen(true)] out CardDraft? draft)
     {
         draft = null;
         if (root.ValueKind != JsonValueKind.Object)
@@ -64,8 +66,7 @@ public static class AiResponseParser
 
         if (!TryReadRequiredString(root, "topic", out var topic) ||
             !TryReadRequiredString(root, "summary", out var summary) ||
-            !TryReadRequiredString(root, "conspect", out var conspect) ||
-            !TryReadStringArray(root, "tasks", out var tasks) ||
+            !TryReadConspect(root, outputFormat, out var conspect) ||
             !TryReadStringArray(root, "keywords", out var keywords))
         {
             return false;
@@ -76,9 +77,74 @@ public static class AiResponseParser
             Topic = topic,
             Summary = summary,
             Conspect = conspect,
-            Tasks = tasks,
+            Tasks = [],
             Keywords = keywords
         };
+        return true;
+    }
+
+    private static bool TryReadConspect(
+        JsonElement root, string outputFormat, [NotNullWhen(true)] out string? conspect)
+    {
+        if (outputFormat == PreferenceValues.Qa)
+        {
+            return TryReadQuestionAnswer(root, out conspect);
+        }
+
+        if (!TryReadRequiredString(root, "conspect", out conspect))
+        {
+            return false;
+        }
+
+        var lines = new List<string>();
+        var inAssignments = false;
+        foreach (var line in conspect.ReplaceLineEndings("\n").Split('\n'))
+        {
+            var heading = line.Trim().Trim('#', '*', '_', ':', ' ').ToLowerInvariant();
+            if (heading is "задания" or "задание" or "упражнения" or "практические задания" or "домашнее задание")
+            {
+                inAssignments = true;
+                continue;
+            }
+
+            if (line.TrimStart().StartsWith('#'))
+            {
+                inAssignments = false;
+            }
+
+            if (!inAssignments)
+            {
+                lines.Add(line);
+            }
+        }
+
+        conspect = string.Join('\n', lines).Trim();
+        return conspect.Length > 0;
+    }
+
+    private static bool TryReadQuestionAnswer(JsonElement root, [NotNullWhen(true)] out string? conspect)
+    {
+        conspect = null;
+        if (!root.TryGetProperty("qa", out var pairs) ||
+            pairs.ValueKind != JsonValueKind.Array || pairs.GetArrayLength() == 0)
+        {
+            return false;
+        }
+
+        var sections = new List<string>();
+        foreach (var pair in pairs.EnumerateArray())
+        {
+            if (pair.ValueKind != JsonValueKind.Object ||
+                !TryReadRequiredString(pair, "question", out var question) ||
+                !TryReadRequiredString(pair, "answer", out var answer))
+            {
+                return false;
+            }
+
+            sections.Add($"Вопрос: {question}\nОтвет: {answer}");
+        }
+
+        conspect = string.Join("\n\n", sections);
         return true;
     }
 

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using TKRPP.AI;
 
 namespace TKRPP.AI.Tests;
@@ -13,6 +14,12 @@ public sealed class OpenAiCompatibleCardGeneratorTests
     private static readonly GenerationInput Input = new(
         "Вода испаряется под действием тепла.",
         new GenerationPreferences { UserPrompt = "Кратко" });
+
+    [Fact]
+    public void AiOptions_DefaultTimeout_IsFiveMinutes()
+    {
+        Assert.Equal(TimeSpan.FromMinutes(5), new AiOptions().Timeout);
+    }
 
     [Fact]
     public async Task GenerateAsync_NotConfigured_DoesNotCallHttp()
@@ -42,7 +49,7 @@ public sealed class OpenAiCompatibleCardGeneratorTests
         Assert.Equal("Тема", result.Draft?.Topic);
         Assert.Equal("Итог", result.Draft?.Summary);
         Assert.Equal("Конспект", result.Draft?.Conspect);
-        Assert.Equal(["Задание"], result.Draft?.Tasks);
+        Assert.Empty(result.Draft!.Tasks);
         Assert.Equal(["ключ"], result.Draft?.Keywords);
         Assert.Equal(1, handler.Calls);
         Assert.Equal(
@@ -56,6 +63,29 @@ public sealed class OpenAiCompatibleCardGeneratorTests
         var messages = payload.RootElement.GetProperty("messages");
         Assert.Equal(2, messages.GetArrayLength());
         Assert.Contains("Вода испаряется", messages[1].GetProperty("content").GetString());
+    }
+
+    [Theory]
+    [InlineData("""{"topic":"Тема","summary":"Итог","qa":[{"question":"Что происходит?","answer":"Вода испаряется."}],"keywords":[]}""", true)]
+    [InlineData(ValidDraftJson, false)]
+    public async Task GenerateAsync_QuestionAnswer_RequiresCompletePairs(string answer, bool valid)
+    {
+        var input = Input with { Preferences = new() { OutputFormat = PreferenceValues.Qa } };
+        var handler = new StubHandler((_, _) => Task.FromResult(JsonResponse(Envelope(answer))));
+        using var client = new HttpClient(handler);
+        var generator = new OpenAiCompatibleCardGenerator(client, CreateOptions());
+
+        var result = await generator.GenerateAsync(input);
+
+        Assert.Equal(valid, result.IsSuccess);
+        if (valid)
+        {
+            Assert.Equal("Вопрос: Что происходит?\nОтвет: Вода испаряется.", result.Draft?.Conspect);
+        }
+        else
+        {
+            Assert.Equal(GenerationErrorCode.InvalidResponse, result.Error);
+        }
     }
 
     [Fact]
@@ -105,17 +135,32 @@ public sealed class OpenAiCompatibleCardGeneratorTests
         Assert.Equal(GenerationErrorCode.Network, result.Error);
     }
 
-    [Fact]
-    public async Task GenerateAsync_MalformedProviderResponse_ReturnsInvalidResponse()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GenerateAsync_MalformedProviderResponse_LogsOnlyWhenEnabled(bool logResponses)
     {
-        var handler = new StubHandler((_, _) => Task.FromResult(JsonResponse("не JSON")));
+        const string malformedBody = "не JSON";
+        var handler = new StubHandler((_, _) => Task.FromResult(JsonResponse(malformedBody)));
         using var client = new HttpClient(handler);
-        var generator = new OpenAiCompatibleCardGenerator(client, CreateOptions());
+        var logger = new RecordingLogger();
+        var generator = new OpenAiCompatibleCardGenerator(client, CreateOptions(logResponses), logger);
 
         var result = await generator.GenerateAsync(Input);
 
         Assert.False(result.IsSuccess);
         Assert.Equal(GenerationErrorCode.InvalidResponse, result.Error);
+        if (logResponses)
+        {
+            var message = Assert.Single(logger.Messages);
+            Assert.Contains(malformedBody, message);
+            Assert.DoesNotContain("test-key", message);
+            Assert.DoesNotContain(Input.Text, message);
+        }
+        else
+        {
+            Assert.Empty(logger.Messages);
+        }
     }
 
     [Fact]
@@ -166,11 +211,12 @@ public sealed class OpenAiCompatibleCardGeneratorTests
             () => generator.GenerateAsync(Input, cts.Token));
     }
 
-    private static AiOptions CreateOptions() => new()
+    private static AiOptions CreateOptions(bool logResponses = false) => new()
     {
         ApiKey = "test-key",
         BaseUrl = "https://llm.example.test/v1",
-        Model = "test-model"
+        Model = "test-model",
+        LogResponses = logResponses
     };
 
     private static HttpResponseMessage JsonResponse(string body, HttpStatusCode status = HttpStatusCode.OK) =>
@@ -187,6 +233,18 @@ public sealed class OpenAiCompatibleCardGeneratorTests
                 new { message = new { content } }
             }
         });
+
+    private sealed class RecordingLogger : ILogger<OpenAiCompatibleCardGenerator>
+    {
+        public List<string> Messages { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter) => Messages.Add(formatter(state, exception));
+    }
 
     private sealed class StubHandler(
         Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler) : HttpMessageHandler

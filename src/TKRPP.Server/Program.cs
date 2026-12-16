@@ -15,15 +15,16 @@ builder.Services.AddSingleton<IDocumentParser, DocumentParser>();
 
 var aiSection = builder.Configuration.GetSection("Ai");
 var timeoutSeconds = int.TryParse(aiSection["TimeoutSeconds"], out var parsedSeconds) && parsedSeconds > 0
-    ? parsedSeconds
-    : 30;
+    ? Math.Min(parsedSeconds, AiOptions.MaximumTimeoutSeconds)
+    : AiOptions.MaximumTimeoutSeconds;
 var aiOptions = new AiOptions
 {
     ApiKey = aiSection["ApiKey"],
     BaseUrl = aiSection["BaseUrl"],
     Model = aiSection["Model"],
     Timeout = TimeSpan.FromSeconds(timeoutSeconds),
-    UseJsonMode = !bool.TryParse(aiSection["UseJsonMode"], out var useJsonMode) || useJsonMode
+    UseJsonMode = !bool.TryParse(aiSection["UseJsonMode"], out var useJsonMode) || useJsonMode,
+    LogResponses = bool.TryParse(aiSection["LogResponses"], out var logResponses) && logResponses
 };
 builder.Services.AddSingleton(aiOptions);
 builder.Services.AddHttpClient<ICardGenerator, OpenAiCompatibleCardGenerator>(client =>

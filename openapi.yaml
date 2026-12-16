@@ -66,7 +66,7 @@ paths:
               $ref: "#/components/schemas/GenerationRequest"
       responses:
         "200":
-          description: "Черновик готов."
+          description: "Черновик готов. Поле conspect содержит текст конспекта или пары вопросов и ответов. Для сгенерированных карточек tasks — пустой массив."
           content:
             "application/json":
               schema:
@@ -105,14 +105,14 @@ paths:
                     error: "ERR_AI_RESPONSE"
                     message: "Сервис ИИ вернул неполную карточку."
         "504":
-          description: "ERR_TIMEOUT – Сервис ИИ не ответил за отведённое время (30 секунд)."
+          description: "ERR_TIMEOUT – Генерация не завершилась за отведённое время. Максимальное ожидание — пять минут."
           content:
             "application/json":
               schema:
                 $ref: "#/components/schemas/ApiError"
               example:
                 error: "ERR_TIMEOUT"
-                message: "Сервис ИИ не ответил за отведённое время (30 секунд)."
+                message: "Генерация не завершилась за отведённое время."
   "/api/v1/library":
     get:
       summary: "Получить колоды и карточки"

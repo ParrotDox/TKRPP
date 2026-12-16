@@ -61,7 +61,7 @@ public static class ApiErrors
         ApiErrorCodes.AiResponse, "Сервис ИИ вернул неполную карточку.");
 
     public static ApiError TimeoutError { get; } = new(
-        ApiErrorCodes.Timeout, "Сервис ИИ не ответил за отведённое время (30 секунд).");
+        ApiErrorCodes.Timeout, "Генерация не завершилась за отведённое время.");
 
     public static ApiError AiNotConfiguredError { get; } = new(
         ApiErrorCodes.Internal, "Сервис ИИ не настроен.");
