@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ТКРПП — SummaryHelper</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+    <header class="app-header">
+        <h1>SummaryHelper</h1>
+        <nav>
+            <button class="nav-btn active" data-target="home">Главная</button>
+            <button class="nav-btn" data-target="generate">Генерация</button>
+        </nav>
+        <span id="modeBadge" class="mode-badge" hidden></span>
+    </header>
+
+    <main>
+        <!-- Главный экран: колоды и общая библиотека карточек -->
+        <section id="home-view" class="view active">
+            <div class="view-header">
+                <div>
+                    <h2>Мои колоды</h2>
+                    <p class="muted">Организуйте карточки по темам и управляйте колодами.</p>
+                </div>
+                <button class="btn-primary" id="createDeckBtn" type="button">Создать колоду</button>
+            </div>
+            <div id="decksContainer"></div>
+
+            <div class="section-heading">
+                <h2>Библиотека карточек</h2>
+                <p class="muted">Все сохранённые карточки. Откройте карточку, чтобы просмотреть её или уничтожить.</p>
+            </div>
+            <div id="cardsContainer"></div>
+        </section>
+
+        <!-- Экран генерации карточки -->
+        <section id="generate-view" class="view">
+            <div class="view-header">
+                <div>
+                    <h2>Генерация карточки</h2>
+                    <p class="muted">Загрузите PDF или TXT, настройте параметры и получите черновик от ИИ.</p>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h3>1. Учебный материал</h3>
+                <div class="upload-zone" id="dropZone" role="button" tabindex="0">
+                    <p>Перетащите файл сюда или нажмите для выбора</p>
+                    <p class="hint">Поддерживаются PDF и TXT (до 25 Мб)</p>
+                    <input type="file" id="fileInput" accept=".pdf,.txt">
+                </div>
+                <div class="file-row">
+                    <span id="fileName" class="file-name">Файл не выбран</span>
+                    <button id="clearFileBtn" class="btn-link" type="button" hidden>Очистить</button>
+                </div>
+                <button id="parseBtn" class="btn-primary" type="button" disabled>Извлечь текст</button>
+                <div id="parseLoading" class="state-loading" hidden>Обработка файла...</div>
+                <div id="parseError" class="state-error" hidden role="alert"></div>
+
+                <div id="extractedPanel" class="result-area" hidden>
+                    <div class="result-header">
+                        <strong>Извлечённый текст</strong>
+                        <span id="textLength" class="muted"></span>
+                    </div>
+                    <div id="textContent" class="text-content"></div>
+                    <div id="textLimitWarning" class="notice-warning" hidden></div>
+                    <button id="generateBtn" class="btn-primary" type="button">Сгенерировать карточку</button>
+                </div>
+            </div>
+
+            <div class="panel settings-panel">
+                <h3>2. Настройки генерации</h3>
+                <div class="params-group">
+                    <fieldset class="radio-group">
+                        <legend>Уровень детализации</legend>
+                        <label><input type="radio" name="detailLevel" value="brief" checked> Кратко</label>
+                        <label><input type="radio" name="detailLevel" value="detailed"> Подробно</label>
+                    </fieldset>
+                    <fieldset class="radio-group">
+                        <legend>Стиль написания</legend>
+                        <label><input type="radio" name="writingStyle" value="formal" checked> Официальный</label>
+                        <label><input type="radio" name="writingStyle" value="conversational"> Разговорный</label>
+                    </fieldset>
+                    <fieldset class="radio-group">
+                        <legend>Формат вывода</legend>
+                        <label><input type="radio" name="outputFormat" value="conspect" checked> Конспект</label>
+                        <label><input type="radio" name="outputFormat" value="qa"> Вопрос-ответ</label>
+                    </fieldset>
+                </div>
+                <div class="prompt-field">
+                    <label for="userPrompt">Пользовательский промпт</label>
+                    <textarea id="userPrompt" maxlength="2000" rows="3" placeholder="Например: добавь простой пример из жизни"></textarea>
+                    <div class="hint"><span id="promptCounter">0</span> / 2000</div>
+                </div>
+            </div>
+
+            <div id="generationLoading" class="state-loading" hidden>Генерация карточки... Ожидание может занять до пяти минут.</div>
+            <div id="generationError" class="state-error generation-error" hidden role="alert">
+                <p id="generationErrorText"></p>
+                <button id="retryGenerateBtn" class="btn-secondary" type="button">Повторить генерацию</button>
+            </div>
+
+            <div id="draftPreview" class="panel draft-preview" hidden></div>
+        </section>
+
+        <!-- Экран колоды -->
+        <section id="deck-view" class="view">
+            <button class="btn-link back-btn" id="deckBackBtn" type="button">← Назад к главной</button>
+            <div class="view-header">
+                <div>
+                    <h2 id="deckTitle"></h2>
+                    <p id="deckMeta" class="muted"></p>
+                </div>
+                <div class="header-actions">
+                    <button class="btn-secondary" id="addCardsBtn" type="button">Добавить карточку</button>
+                    <button class="btn-danger" id="deleteDeckBtn" type="button">Удалить колоду</button>
+                </div>
+            </div>
+            <div id="deckCardsContainer"></div>
+        </section>
+
+        <!-- Экран карточки -->
+        <section id="card-view" class="view">
+            <button class="btn-link back-btn" id="cardBackBtn" type="button">← Назад</button>
+            <div id="cardDetailContainer"></div>
+        </section>
+    </main>
+
+    <div id="modalRoot" hidden></div>
+    <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
+
+    <template id="listTools">
+        <div class="list-tools">
+            <div class="list-search">
+                <input type="search" class="text-input" autocomplete="off">
+                <div class="search-help">
+                    <button type="button" aria-label="Как работает поиск">?</button>
+                    <div class="search-hint" role="tooltip" hidden></div>
+                </div>
+            </div>
+            <label class="list-sort">
+                Сортировка
+                <select class="text-input">
+                    <option value="oldest">Сначала старые</option>
+                    <option value="newest">Сначала новые</option>
+                    <option value="az">По алфавиту · А–Я</option>
+                    <option value="za">По алфавиту · Я–А</option>
+                </select>
+            </label>
+        </div>
+    </template>
+    <script type="module" src="/app.js"></script>
+</body>
+</html>
