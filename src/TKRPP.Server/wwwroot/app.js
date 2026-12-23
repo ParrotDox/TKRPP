@@ -23,6 +23,21 @@
             return v.toString(16);
         }));
 
+    function collectKeywords(cards) {
+        const seen = new Set();
+        const result = [];
+        for (const card of cards) {
+            for (const keyword of card.keywords || []) {
+                const key = keyword.toLowerCase();
+                if (!seen.has(key)) {
+                    seen.add(key);
+                    result.push(keyword);
+                }
+            }
+        }
+        return result;
+    }
+
     // ---------- Заглушка в памяти (?mock=1) ----------
     const mockStore = {
         decks: [
@@ -64,9 +79,49 @@
     };
 
     const mock = {
-        async getLibrary() {
+        async getLibrary(filters = {}) {
             await delay(200);
-            return clone({ decks: mockStore.decks, cards: mockStore.cards });
+            const query = typeof filters.q === 'string' ? filters.q.trim() : '';
+            const keyword = typeof filters.keyword === 'string' ? filters.keyword.trim() : '';
+            const deckId = typeof filters.deckId === 'string' ? filters.deckId.trim() : '';
+            const tokens = query
+                ? query.split(/\s+/).filter(Boolean).map((token) => token.toLowerCase())
+                : [];
+            let cards = mockStore.cards;
+
+            if (deckId) {
+                const deck = mockStore.decks.find((item) => item.id === deckId);
+                if (!deck) {
+                    throw new ApiError(404, 'ERR_NOT_FOUND', 'Колода не найдена.');
+                }
+                const deckCardIds = new Set(deck.cardIds);
+                cards = cards.filter((card) => deckCardIds.has(card.id));
+            }
+
+            if (tokens.length) {
+                cards = cards.filter((card) => {
+                    const haystack = [
+                        card.topic,
+                        card.summary,
+                        card.conspect,
+                        ...(card.tasks || []),
+                        ...(card.keywords || []),
+                    ].join(' ').toLowerCase();
+                    return tokens.every((token) => haystack.includes(token));
+                });
+            }
+
+            if (keyword) {
+                const normalized = keyword.toLowerCase();
+                cards = cards.filter((card) => (card.keywords || [])
+                    .some((item) => item.toLowerCase() === normalized));
+            }
+
+            return clone({
+                decks: mockStore.decks,
+                cards,
+                keywords: collectKeywords(mockStore.cards),
+            });
         },
 
         async createDeck(name) {
@@ -231,7 +286,15 @@
     }
 
     const api = {
-        getLibrary: () => (useMock ? mock.getLibrary() : requestJson('/api/v1/library')),
+        getLibrary: (filters = {}) => {
+            const params = new URLSearchParams();
+            if (filters.q && filters.q.trim()) params.set('q', filters.q.trim());
+            if (filters.deckId) params.set('deckId', filters.deckId);
+            if (filters.keyword && filters.keyword.trim()) params.set('keyword', filters.keyword.trim());
+            const query = params.toString();
+            const url = query ? `/api/v1/library?${query}` : '/api/v1/library';
+            return useMock ? mock.getLibrary(filters) : requestJson(url);
+        },
         createDeck: (name) => (useMock
             ? mock.createDeck(name)
             : requestJson('/api/v1/decks', { method: 'POST', body: { name } })),
@@ -255,7 +318,11 @@
 
     // ---------- Состояние ----------
     const state = {
-        library: { decks: [], cards: [] },
+        library: { decks: [], cards: [], keywords: [] },
+        visibleCards: [],
+        libraryFilters: { query: '', deckId: '', keyword: '' },
+        deckFilters: { query: '', keyword: '' },
+        libraryRequestId: 0,
         libraryLoaded: false,
         loadingLibrary: false,
         libraryError: '',
@@ -325,6 +392,117 @@
             box.append(button);
         }
         return box;
+    }
+
+    function filterEmptyBox(message, onReset) {
+        const box = el('div', 'state-empty');
+        box.append(el('p', '', message));
+        box.append(createButton('Сбросить фильтр', 'btn-secondary', onReset));
+        return box;
+    }
+
+    function hasLibraryFilters() {
+        const filters = state.libraryFilters;
+        return Boolean(filters.query.trim() || filters.deckId || filters.keyword.trim());
+    }
+
+    function hasDeckFilters() {
+        const filters = state.deckFilters;
+        return Boolean(filters.query.trim() || filters.keyword.trim());
+    }
+
+    function setSelectOptions(select, options, value) {
+        const currentValues = Array.from(select.options).map((option) => option.value);
+        const nextValues = options.map((option) => option.value);
+        const changed = currentValues.length !== nextValues.length
+            || currentValues.some((item, index) => item !== nextValues[index]);
+        if (changed) {
+            select.replaceChildren();
+            for (const option of options) {
+                const node = document.createElement('option');
+                node.value = option.value;
+                node.textContent = option.label;
+                select.append(node);
+            }
+        }
+        select.value = options.some((option) => option.value === value) ? value : '';
+    }
+
+    function renderHomeFilters() {
+        const filters = state.libraryFilters;
+        const searchInput = $('librarySearch');
+        if (searchInput.value !== filters.query) {
+            searchInput.value = filters.query;
+        }
+
+        if (filters.deckId && !state.library.decks.some((deck) => deck.id === filters.deckId)) {
+            filters.deckId = '';
+        }
+        const deckOptions = [
+            { value: '', label: 'Все колоды' },
+            ...state.library.decks.map((deck) => ({ value: deck.id, label: deck.name })),
+        ];
+        setSelectOptions($('libraryDeckFilter'), deckOptions, filters.deckId);
+
+        const matchedKeyword = state.library.keywords.find(
+            (keyword) => keyword.toLowerCase() === filters.keyword.toLowerCase());
+        if (filters.keyword && !matchedKeyword) {
+            filters.keyword = '';
+        } else if (matchedKeyword) {
+            filters.keyword = matchedKeyword;
+        }
+        const keywordOptions = [
+            { value: '', label: 'Все ключевые слова' },
+            ...state.library.keywords.map((keyword) => ({ value: keyword, label: keyword })),
+        ];
+        setSelectOptions($('libraryKeywordFilter'), keywordOptions, filters.keyword);
+
+        $('libraryResetFilters').hidden = !hasLibraryFilters();
+    }
+
+    function renderDeckFilters(deck) {
+        const filters = state.deckFilters;
+        const searchInput = $('deckSearch');
+        if (searchInput.value !== filters.query) {
+            searchInput.value = filters.query;
+        }
+
+        const deckCards = deck ? deck.cardIds.map(getCard).filter(Boolean) : [];
+        const keywords = collectKeywords(deckCards);
+        const matchedKeyword = keywords.find(
+            (keyword) => keyword.toLowerCase() === filters.keyword.toLowerCase());
+        if (filters.keyword && !matchedKeyword) {
+            filters.keyword = '';
+        } else if (matchedKeyword) {
+            filters.keyword = matchedKeyword;
+        }
+        const keywordOptions = [
+            { value: '', label: 'Все ключевые слова' },
+            ...keywords.map((keyword) => ({ value: keyword, label: keyword })),
+        ];
+        setSelectOptions($('deckKeywordFilter'), keywordOptions, filters.keyword);
+
+        $('deckResetFilters').hidden = !hasDeckFilters();
+    }
+
+    let searchDebounceTimer = null;
+    function scheduleLibraryReload() {
+        clearTimeout(searchDebounceTimer);
+        searchDebounceTimer = setTimeout(() => {
+            loadLibrary({ silent: true });
+        }, 250);
+    }
+
+    function resetLibraryFilters() {
+        state.libraryFilters = { query: '', deckId: '', keyword: '' };
+        renderHomeFilters();
+        loadLibrary({ silent: true });
+    }
+
+    function resetDeckFilters() {
+        state.deckFilters = { query: '', keyword: '' };
+        renderDeckFilters(getDeck(state.currentDeckId));
+        loadLibrary({ silent: true });
     }
 
     let toastTimer = null;
@@ -559,12 +737,19 @@
                 await api.deleteDeck(deckId);
                 state.library.decks = state.library.decks.filter((item) => item.id !== deckId);
                 state.generate.selectedDeckIds.delete(deckId);
+                if (state.libraryFilters.deckId === deckId) {
+                    state.libraryFilters.deckId = '';
+                }
                 showToast(`Колода «${deck.name}» удалена`, 'success');
                 if (state.currentView === 'deck' && state.currentDeckId === deckId) {
-                    state.currentDeckId = null;
-                    setView('home');
+                    await navigateHome();
                 } else if (state.currentView === 'home') {
-                    renderHome();
+                    if (hasLibraryFilters()) {
+                        await loadLibrary({ silent: true });
+                    } else {
+                        state.visibleCards = state.library.cards;
+                        renderHome();
+                    }
                 } else if (state.currentView === 'generate') {
                     renderDraftPreview();
                 }
@@ -585,6 +770,8 @@
             onConfirm: () => queueLibraryChange(async () => {
                 await api.deleteCard(cardId);
                 state.library.cards = state.library.cards.filter((item) => item.id !== cardId);
+                state.visibleCards = state.visibleCards.filter((item) => item.id !== cardId);
+                state.library.keywords = collectKeywords(state.library.cards);
                 for (const deck of state.library.decks) {
                     deck.cardIds = deck.cardIds.filter((id) => id !== cardId);
                 }
@@ -656,7 +843,11 @@
                 ]);
                 showToast('Карточки добавлены в колоду', 'success');
                 if (state.currentView === 'deck') {
-                    renderDeckView();
+                    if (hasDeckFilters()) {
+                        await loadLibrary({ silent: true });
+                    } else {
+                        renderDeckView();
+                    }
                 }
                 if (state.generate.draft) {
                     renderDraftPreview();
@@ -701,6 +892,11 @@
         setView('home');
         if (!state.libraryLoaded && !state.loadingLibrary) {
             await loadLibrary();
+        } else if (state.libraryLoaded && hasLibraryFilters()) {
+            await loadLibrary({ silent: true });
+        } else if (state.libraryLoaded) {
+            state.visibleCards = state.library.cards;
+            renderHome();
         }
     }
 
@@ -720,6 +916,7 @@
         }
         state.currentDeckId = deckId;
         state.currentCardId = null;
+        state.deckFilters = { query: '', keyword: '' };
         setView('deck');
     }
 
@@ -745,8 +942,33 @@
     }
 
     // ---------- Загрузка библиотеки и рендер главной ----------
+    function currentLibraryRequest() {
+        if (state.currentView === 'deck' && state.currentDeckId) {
+            return {
+                deckId: state.currentDeckId,
+                q: state.deckFilters.query,
+                keyword: state.deckFilters.keyword,
+            };
+        }
+        return {
+            q: state.libraryFilters.query,
+            deckId: state.libraryFilters.deckId,
+            keyword: state.libraryFilters.keyword,
+        };
+    }
+
+    function hasActiveRequestFilters(filters) {
+        return Boolean(
+            (filters.q && filters.q.trim())
+            || filters.deckId
+            || (filters.keyword && filters.keyword.trim()),
+        );
+    }
+
     async function loadLibrary({ silent = false } = {}) {
-        if (state.loadingLibrary) return;
+        const requestId = ++state.libraryRequestId;
+        const filters = currentLibraryRequest();
+        const filtered = hasActiveRequestFilters(filters);
         state.loadingLibrary = true;
         if (!silent) {
             state.libraryError = '';
@@ -756,18 +978,30 @@
         }
 
         try {
-            const library = await api.getLibrary();
-            state.library = {
-                decks: Array.isArray(library?.decks) ? library.decks : [],
-                cards: Array.isArray(library?.cards) ? library.cards : [],
-            };
+            const library = await api.getLibrary(filters);
+            if (requestId !== state.libraryRequestId) return;
+            state.library.decks = Array.isArray(library?.decks) ? library.decks : [];
+            state.library.keywords = Array.isArray(library?.keywords) ? library.keywords : [];
+            state.visibleCards = Array.isArray(library?.cards) ? library.cards : [];
+            if (!filtered) {
+                state.library.cards = state.visibleCards;
+            }
             state.libraryLoaded = true;
             state.libraryError = '';
         } catch (err) {
-            state.libraryError = err && err.message ? err.message : 'Не удалось загрузить библиотеку.';
+            if (requestId !== state.libraryRequestId) return;
+            const message = err && err.message ? err.message : 'Не удалось загрузить библиотеку.';
+            state.libraryError = message;
+            if (state.libraryLoaded) {
+                showToast(message, 'error');
+            }
         } finally {
-            state.loadingLibrary = false;
+            if (requestId === state.libraryRequestId) {
+                state.loadingLibrary = false;
+            }
         }
+
+        if (requestId !== state.libraryRequestId) return;
 
         if (state.currentView === 'home') {
             renderHome();
@@ -812,16 +1046,19 @@
     function renderHome() {
         const decksEl = $('decksContainer');
         const cardsEl = $('cardsContainer');
+        renderHomeFilters();
 
         if (state.loadingLibrary && !state.libraryLoaded) {
             decksEl.replaceChildren(loadingBox('Загрузка колод...'));
             cardsEl.replaceChildren();
+            $('libraryResultsCount').textContent = '';
             return;
         }
 
         if (state.libraryError && !state.libraryLoaded) {
             decksEl.replaceChildren(errorBox(state.libraryError, () => loadLibrary()));
             cardsEl.replaceChildren();
+            $('libraryResultsCount').textContent = '';
             return;
         }
 
@@ -836,12 +1073,22 @@
             decksEl.append(grid);
         }
 
+        const active = hasLibraryFilters();
+        $('libraryResultsCount').textContent = active
+            ? `Найдено: ${state.visibleCards.length} из ${state.library.cards.length}`
+            : '';
+
         cardsEl.replaceChildren();
         if (!state.library.cards.length) {
             cardsEl.append(emptyBox('В библиотеке пока нет карточек. Загрузите материал и сгенерируйте первую карточку.'));
+        } else if (active && !state.visibleCards.length) {
+            cardsEl.append(filterEmptyBox(
+                'Карточки не найдены. Измените запрос или сбросьте фильтры.',
+                resetLibraryFilters,
+            ));
         } else {
             const list = el('div', 'item-list');
-            for (const card of state.library.cards) {
+            for (const card of state.visibleCards) {
                 list.append(createLibraryCardItem(card));
             }
             cardsEl.append(list);
@@ -858,8 +1105,22 @@
             return;
         }
 
+        renderDeckFilters(deck);
         $('deckTitle').textContent = deck.name;
-        $('deckMeta').textContent = `${deck.cardIds.length} ${pluralCards(deck.cardIds.length)}`;
+
+        const deckCards = deck.cardIds.map(getCard).filter(Boolean);
+        const active = hasDeckFilters();
+        const visibleIds = new Set(state.visibleCards.map((card) => card.id));
+        const filteredCards = active
+            ? deckCards.filter((card) => visibleIds.has(card.id))
+            : deckCards;
+
+        $('deckMeta').textContent = active
+            ? `${filteredCards.length} из ${deck.cardIds.length} ${pluralCards(deck.cardIds.length)}`
+            : `${deck.cardIds.length} ${pluralCards(deck.cardIds.length)}`;
+        $('deckResultsCount').textContent = active
+            ? `Найдено: ${filteredCards.length} из ${deck.cardIds.length}`
+            : '';
 
         const container = $('deckCardsContainer');
         container.replaceChildren();
@@ -869,11 +1130,16 @@
             return;
         }
 
-        const list = el('div', 'item-list');
-        for (const cardId of deck.cardIds) {
-            const card = getCard(cardId);
-            if (!card) continue;
+        if (active && !filteredCards.length) {
+            container.append(filterEmptyBox(
+                'Карточки не найдены. Измените запрос или сбросьте фильтры.',
+                resetDeckFilters,
+            ));
+            return;
+        }
 
+        const list = el('div', 'item-list');
+        for (const card of filteredCards) {
             const item = el('article', 'item-card');
             const info = el('div', 'item-info');
             info.append(el('h3', '', card.topic), el('p', 'muted', card.summary || ''));
@@ -1257,6 +1523,7 @@
                 if (!state.library.cards.some((item) => item.id === card.id)) {
                     state.library.cards.push(card);
                 }
+                state.library.keywords = collectKeywords(state.library.cards);
                 for (const deckId of deckIds) {
                     const deck = getDeck(deckId);
                     if (deck && !deck.cardIds.includes(card.id)) {
@@ -1295,6 +1562,35 @@
         });
 
         $('createDeckBtn').addEventListener('click', openCreateDeckModal);
+
+        $('librarySearch').addEventListener('input', (event) => {
+            state.libraryFilters.query = event.target.value;
+            renderHomeFilters();
+            scheduleLibraryReload();
+        });
+        $('libraryDeckFilter').addEventListener('change', (event) => {
+            state.libraryFilters.deckId = event.target.value;
+            renderHomeFilters();
+            loadLibrary({ silent: true });
+        });
+        $('libraryKeywordFilter').addEventListener('change', (event) => {
+            state.libraryFilters.keyword = event.target.value;
+            renderHomeFilters();
+            loadLibrary({ silent: true });
+        });
+        $('libraryResetFilters').addEventListener('click', resetLibraryFilters);
+
+        $('deckSearch').addEventListener('input', (event) => {
+            state.deckFilters.query = event.target.value;
+            renderDeckFilters(getDeck(state.currentDeckId));
+            scheduleLibraryReload();
+        });
+        $('deckKeywordFilter').addEventListener('change', (event) => {
+            state.deckFilters.keyword = event.target.value;
+            renderDeckFilters(getDeck(state.currentDeckId));
+            loadLibrary({ silent: true });
+        });
+        $('deckResetFilters').addEventListener('click', resetDeckFilters);
 
         $('deckBackBtn').addEventListener('click', navigateHome);
         $('addCardsBtn').addEventListener('click', openAddCardsModal);

@@ -130,6 +130,47 @@ main {
     flex-wrap: wrap;
 }
 
+.filter-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+    padding: 0.75rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+}
+
+.filter-field {
+    min-width: 0;
+}
+
+.filter-field .text-input {
+    width: auto;
+    min-width: 190px;
+    max-width: 100%;
+    background: var(--surface);
+}
+
+.filter-search {
+    flex: 1 1 260px;
+}
+
+.filter-search .text-input {
+    width: 100%;
+}
+
+.filter-count {
+    margin-left: auto;
+    white-space: nowrap;
+}
+
+.state-empty p {
+    margin-bottom: 0.75rem;
+}
+
 .muted {
     color: var(--muted);
     font-size: 0.92rem;

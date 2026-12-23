@@ -33,6 +33,21 @@
                 <h2>Библиотека карточек</h2>
                 <p class="muted">Все сохранённые карточки. Откройте карточку, чтобы просмотреть её или уничтожить.</p>
             </div>
+            <div class="filter-toolbar" id="libraryFilters">
+                <div class="filter-field filter-search">
+                    <input type="search" id="librarySearch" class="text-input" maxlength="200"
+                           placeholder="Поиск по теме, конспекту или ключевым словам"
+                           aria-label="Поиск по карточкам библиотеки">
+                </div>
+                <div class="filter-field">
+                    <select id="libraryDeckFilter" class="text-input" aria-label="Фильтр по колоде"></select>
+                </div>
+                <div class="filter-field">
+                    <select id="libraryKeywordFilter" class="text-input" aria-label="Фильтр по ключевому слову"></select>
+                </div>
+                <button id="libraryResetFilters" class="btn-link" type="button" hidden>Сбросить фильтры</button>
+                <span id="libraryResultsCount" class="muted filter-count"></span>
+            </div>
             <div id="cardsContainer"></div>
         </section>
 
@@ -118,6 +133,18 @@
                     <button class="btn-secondary" id="addCardsBtn" type="button">Добавить карточку</button>
                     <button class="btn-danger" id="deleteDeckBtn" type="button">Удалить колоду</button>
                 </div>
+            </div>
+            <div class="filter-toolbar" id="deckFilters">
+                <div class="filter-field filter-search">
+                    <input type="search" id="deckSearch" class="text-input" maxlength="200"
+                           placeholder="Поиск по карточкам колоды"
+                           aria-label="Поиск по карточкам колоды">
+                </div>
+                <div class="filter-field">
+                    <select id="deckKeywordFilter" class="text-input" aria-label="Фильтр по ключевому слову"></select>
+                </div>
+                <button id="deckResetFilters" class="btn-link" type="button" hidden>Сбросить фильтры</button>
+                <span id="deckResultsCount" class="muted filter-count"></span>
             </div>
             <div id="deckCardsContainer"></div>
         </section>
