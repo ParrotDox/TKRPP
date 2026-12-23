@@ -1,3 +1,5 @@
+import { selectItems } from './library-list.js';
+
 (() => {
     'use strict';
 
@@ -557,6 +559,7 @@
             danger: true,
             onConfirm: () => queueLibraryChange(async () => {
                 await api.deleteDeck(deckId);
+                clearDeckSort(deckId);
                 state.library.decks = state.library.decks.filter((item) => item.id !== deckId);
                 state.generate.selectedDeckIds.delete(deckId);
                 showToast(`Колода «${deck.name}» удалена`, 'success');
@@ -720,6 +723,7 @@
         }
         state.currentDeckId = deckId;
         state.currentCardId = null;
+        deckCards.setScope(`deck-${deckId}`);
         setView('deck');
     }
 
@@ -794,7 +798,7 @@
         return item;
     }
 
-    function createLibraryCardItem(card) {
+    function createLibraryCardItem(card, deckId) {
         const item = el('article', 'item-card');
         const info = el('div', 'item-info');
         info.append(el('h3', '', card.topic), el('p', 'muted', card.summary || ''));
@@ -804,9 +808,115 @@
             info.append(chips);
         }
         const actions = el('div', 'item-actions');
-        actions.append(createButton('Открыть', 'btn-secondary', () => openCard(card.id, { view: 'home' })));
+        const returnTo = deckId ? { view: 'deck', deckId } : { view: 'home' };
+        actions.append(createButton('Открыть', 'btn-secondary', () => openCard(card.id, returnTo)));
+        if (deckId) {
+            const removeBtn = createButton('Убрать из колоды', 'btn-danger-ghost', () => {
+                removeCardFromDeck(deckId, card.id, removeBtn);
+            });
+            actions.append(removeBtn);
+        }
         item.append(info, actions);
         return item;
+    }
+
+    const sortPrefix = useMock ? 'summaryHelper.demo.sort.' : 'summaryHelper.sort.';
+
+    function clearDeckSort(deckId) {
+        try {
+            localStorage.removeItem(sortPrefix + 'deck-' + deckId);
+        } catch {
+            // Browser storage can be disabled.
+        }
+    }
+
+    function createList(containerId, searchLabel, emptyMessage, refresh) {
+        const container = $(containerId);
+        const tools = $('listTools').content.firstElementChild.cloneNode(true);
+        const search = tools.querySelector('input');
+        const sort = tools.querySelector('select');
+        const isDeckList = containerId === 'decksContainer';
+        search.placeholder = isDeckList ? 'Поиск по названию колоды' : 'Поиск по теме или ключевому слову';
+        search.setAttribute('aria-label', searchLabel);
+        search.setAttribute('aria-controls', containerId);
+        sort.setAttribute('aria-controls', containerId);
+        if (isDeckList) {
+            sort.add(new Option('Больше карточек', 'most'));
+            sort.add(new Option('Меньше карточек', 'fewest'));
+        }
+        container.before(tools);
+        tools.hidden = true;
+        let storageKey;
+
+        function setScope(scope) {
+            storageKey = sortPrefix + scope;
+            search.value = '';
+            sort.value = 'oldest';
+            try {
+                const saved = localStorage.getItem(storageKey);
+                if (Array.from(sort.options).some(option => option.value === saved)) {
+                    sort.value = saved;
+                }
+            } catch {
+                // Filtering still works when storage is disabled.
+            }
+        }
+
+        search.addEventListener('input', refresh);
+        sort.addEventListener('change', () => {
+            try {
+                localStorage.setItem(storageKey, sort.value);
+            } catch {
+                // Keep the selected order for the current view.
+            }
+            refresh();
+        });
+
+        function render(items, createItem) {
+            tools.hidden = items.length === 0;
+            if (!items.length) {
+                container.replaceChildren(emptyBox(emptyMessage));
+                return;
+            }
+
+            const matches = selectItems(items, search.value, sort.value);
+            if (!matches.length) {
+                const empty = emptyBox(isDeckList ? 'Колоды не найдены' : 'Карточки не найдены');
+                empty.setAttribute('role', 'status');
+                empty.append(createButton('Сбросить фильтр', 'btn-link', () => {
+                    search.value = '';
+                    refresh();
+                    search.focus();
+                }));
+                container.replaceChildren(empty);
+                return;
+            }
+
+            const list = el('div', isDeckList ? 'card-grid' : 'item-list');
+            for (const item of matches) {
+                list.append(createItem(item));
+            }
+            container.replaceChildren(list);
+        }
+
+        return { render, setScope };
+    }
+
+    const decks = createList('decksContainer', 'Поиск колод по названию',
+        'Колод пока нет. Создайте первую колоду, чтобы организовать карточки по темам.', renderDecks);
+    const libraryCards = createList('cardsContainer', 'Поиск карточек в библиотеке по теме или ключевому слову',
+        'В библиотеке пока нет карточек. Загрузите материал и сгенерируйте первую карточку.', renderLibraryCards);
+    const deckCards = createList('deckCardsContainer', 'Поиск карточек в колоде по теме или ключевому слову',
+        'В колоде пока нет карточек. Нажмите «Добавить карточку», чтобы выбрать их из библиотеки.', renderDeckView);
+    decks.setScope('decks');
+    libraryCards.setScope('library');
+
+    function renderDecks() {
+        decks.render(state.library.decks, createDeckItem);
+    }
+
+    function renderLibraryCards() {
+        libraryCards.render(state.library.cards, createLibraryCardItem);
     }
 
     function renderHome() {
@@ -825,27 +935,8 @@
             return;
         }
 
-        decksEl.replaceChildren();
-        if (!state.library.decks.length) {
-            decksEl.append(emptyBox('Колод пока нет. Создайте первую колоду, чтобы организовать карточки по темам.'));
-        } else {
-            const grid = el('div', 'card-grid');
-            for (const deck of state.library.decks) {
-                grid.append(createDeckItem(deck));
-            }
-            decksEl.append(grid);
-        }
-
-        cardsEl.replaceChildren();
-        if (!state.library.cards.length) {
-            cardsEl.append(emptyBox('В библиотеке пока нет карточек. Загрузите материал и сгенерируйте первую карточку.'));
-        } else {
-            const list = el('div', 'item-list');
-            for (const card of state.library.cards) {
-                list.append(createLibraryCardItem(card));
-            }
-            cardsEl.append(list);
-        }
+        renderDecks();
+        renderLibraryCards();
     }
 
     // ---------- Экран колоды ----------
@@ -861,38 +952,9 @@
         $('deckTitle').textContent = deck.name;
         $('deckMeta').textContent = `${deck.cardIds.length} ${pluralCards(deck.cardIds.length)}`;
 
-        const container = $('deckCardsContainer');
-        container.replaceChildren();
-
-        if (!deck.cardIds.length) {
-            container.append(emptyBox('В колоде пока нет карточек. Нажмите «Добавить карточку», чтобы выбрать их из библиотеки.'));
-            return;
-        }
-
-        const list = el('div', 'item-list');
-        for (const cardId of deck.cardIds) {
-            const card = getCard(cardId);
-            if (!card) continue;
-
-            const item = el('article', 'item-card');
-            const info = el('div', 'item-info');
-            info.append(el('h3', '', card.topic), el('p', 'muted', card.summary || ''));
-            if (Array.isArray(card.keywords) && card.keywords.length) {
-                const chips = el('div', 'keyword-chips');
-                card.keywords.slice(0, 5).forEach((keyword) => chips.append(el('span', 'chip', keyword)));
-                info.append(chips);
-            }
-
-            const actions = el('div', 'item-actions');
-            actions.append(createButton('Открыть', 'btn-secondary', () => openCard(card.id, { view: 'deck', deckId: deck.id })));
-            const removeBtn = createButton('Убрать из колоды', 'btn-danger-ghost', () => {
-                removeCardFromDeck(deck.id, card.id, removeBtn);
-            });
-            actions.append(removeBtn);
-            item.append(info, actions);
-            list.append(item);
-        }
-        container.append(list);
+        const cardsById = new Map(state.library.cards.map(card => [card.id, card]));
+        const members = deck.cardIds.map(id => cardsById.get(id)).filter(Boolean);
+        deckCards.render(members, card => createLibraryCardItem(card, deck.id));
     }
 
     async function removeCardFromDeck(deckId, cardId, button) {

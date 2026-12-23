@@ -396,6 +396,77 @@ button:disabled {
     font-weight: 600;
 }
 
+.list-tools,
+.list-sort {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.list-tools {
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+}
+
+.list-sort {
+    font-size: 0.92rem;
+    color: var(--muted);
+}
+
+.list-search {
+    position: relative;
+    flex: 1 1 18rem;
+}
+
+.list-tools .text-input {
+    min-height: 2.65rem;
+    color: var(--text);
+    background: var(--surface);
+}
+
+.list-search input.text-input {
+    padding-left: 2.5rem;
+}
+
+.list-search::before,
+.list-search::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+}
+
+.list-search::before {
+    left: 0.9rem;
+    top: calc(50% - 9px);
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--muted);
+    border-radius: 50%;
+}
+
+.list-search::after {
+    left: calc(0.9rem + 11px);
+    top: calc(50% + 5px);
+    width: 8px;
+    height: 2px;
+    background: var(--muted);
+    transform: rotate(45deg);
+}
+
+.list-tools .text-input:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
+}
+
+.list-sort select {
+    width: auto;
+    min-width: 0;
+}
+
+.state-empty .btn-link {
+    margin-left: 0.75rem;
+}
+
 /* Карточки списков */
 .card-grid {
     display: grid;
@@ -688,6 +759,14 @@ button:disabled {
 }
 
 @media (max-width: 640px) {
+    .list-sort {
+        width: 100%;
+    }
+
+    .list-sort select {
+        flex: 1;
+    }
+
     .app-header {
         padding: 0.75rem 1rem;
     }

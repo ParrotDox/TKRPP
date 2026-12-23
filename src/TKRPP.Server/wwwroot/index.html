@@ -132,6 +132,22 @@
     <div id="modalRoot" hidden></div>
     <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
 
-    <script src="/app.js"></script>
+    <template id="listTools">
+        <div class="list-tools">
+            <label class="list-search">
+                <input type="search" class="text-input" autocomplete="off">
+            </label>
+            <label class="list-sort">
+                Сортировка
+                <select class="text-input">
+                    <option value="oldest">Сначала старые</option>
+                    <option value="newest">Сначала новые</option>
+                    <option value="az">По алфавиту · А–Я</option>
+                    <option value="za">По алфавиту · Я–А</option>
+                </select>
+            </label>
+        </div>
+    </template>
+    <script type="module" src="/app.js"></script>
 </body>
 </html>
