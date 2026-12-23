@@ -396,6 +396,123 @@ button:disabled {
     font-weight: 600;
 }
 
+.list-tools,
+.list-sort {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.list-tools {
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+}
+
+.list-sort {
+    font-size: 0.92rem;
+    color: var(--muted);
+}
+
+.list-search {
+    position: relative;
+    flex: 1 1 18rem;
+    min-width: 0;
+}
+
+.list-tools .text-input {
+    min-height: 2.65rem;
+    color: var(--text);
+    background: var(--surface);
+}
+
+.list-search input.text-input {
+    padding-left: 2.5rem;
+    padding-right: 2.75rem;
+}
+
+.search-help {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 2.75rem;
+    display: grid;
+    place-items: center;
+}
+
+.search-help button {
+    width: 1.6rem;
+    height: 1.6rem;
+    padding: 0;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--muted);
+    font-weight: 600;
+    cursor: help;
+}
+
+.search-help:is(:hover, :focus-within) button {
+    color: var(--primary);
+}
+
+.search-hint {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    z-index: 10;
+    width: min(18rem, 100vw - 4rem);
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius);
+    background: var(--header);
+    color: white;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    box-shadow: var(--shadow);
+}
+
+.search-hint.above {
+    top: auto;
+    bottom: 100%;
+}
+
+.list-search::before,
+.list-search::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+}
+
+.list-search::before {
+    left: 0.9rem;
+    top: calc(50% - 9px);
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--muted);
+    border-radius: 50%;
+}
+
+.list-search::after {
+    left: calc(0.9rem + 11px);
+    top: calc(50% + 5px);
+    width: 8px;
+    height: 2px;
+    background: var(--muted);
+    transform: rotate(45deg);
+}
+
+.list-tools .text-input:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
+}
+
+.list-sort select {
+    width: auto;
+    min-width: 0;
+}
+
+.state-empty .btn-link {
+    margin-left: 0.75rem;
+}
+
 /* Карточки списков */
 .card-grid {
     display: grid;
@@ -688,6 +805,14 @@ button:disabled {
 }
 
 @media (max-width: 640px) {
+    .list-sort {
+        width: 100%;
+    }
+
+    .list-sort select {
+        flex: 1;
+    }
+
     .app-header {
         padding: 0.75rem 1rem;
     }
