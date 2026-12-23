@@ -11,7 +11,7 @@ using TKRPP.Server.Contracts;
 using TKRPP.Server.Endpoints;
 
 namespace TKRPP.Server.Tests;
-// Comment for a CI/CD
+// Comment for a CI/CD 2
 public sealed class ApiEndpointsTests
 {
     [Fact]
