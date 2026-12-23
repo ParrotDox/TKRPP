@@ -4,12 +4,22 @@ function title(item) {
     return item.name ?? item.topic;
 }
 
-export function selectItems(items, query, sort) {
-    const term = query.trim().toLowerCase();
-    const matches = term
-        ? items.filter(item => title(item).toLowerCase().includes(term)
-            || item.keywords?.some(keyword => keyword.toLowerCase().includes(term)))
-        : items.slice();
+function filterItems(items, query, libraryCards) {
+    const terms = query.toLowerCase().match(/\S+/g);
+    if (!terms) return items.slice();
+
+    const keywordsById = new Map(libraryCards.map(card => [card.id, card.keywords]));
+    return items.filter(item => {
+        const keywords = item.cardIds
+            ? item.cardIds.flatMap(id => keywordsById.get(id) ?? [])
+            : item.keywords ?? [];
+        const fields = [title(item), ...keywords].map(value => value.toLowerCase());
+        return terms.every(term => fields.some(field => field.includes(term)));
+    });
+}
+
+export function selectItems(items, query, sort, libraryCards = []) {
+    const matches = filterItems(items, query, libraryCards);
 
     // The API returns creation order for the library and insertion order for deck members.
     switch (sort) {

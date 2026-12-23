@@ -416,6 +416,7 @@ button:disabled {
 .list-search {
     position: relative;
     flex: 1 1 18rem;
+    min-width: 0;
 }
 
 .list-tools .text-input {
@@ -426,6 +427,51 @@ button:disabled {
 
 .list-search input.text-input {
     padding-left: 2.5rem;
+    padding-right: 2.75rem;
+}
+
+.search-help {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 2.75rem;
+    display: grid;
+    place-items: center;
+}
+
+.search-help button {
+    width: 1.6rem;
+    height: 1.6rem;
+    padding: 0;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--muted);
+    font-weight: 600;
+    cursor: help;
+}
+
+.search-help:is(:hover, :focus-within) button {
+    color: var(--primary);
+}
+
+.search-hint {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    z-index: 10;
+    width: min(18rem, 100vw - 4rem);
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius);
+    background: var(--header);
+    color: white;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    box-shadow: var(--shadow);
+}
+
+.search-hint.above {
+    top: auto;
+    bottom: 100%;
 }
 
 .list-search::before,

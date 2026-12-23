@@ -134,9 +134,13 @@
 
     <template id="listTools">
         <div class="list-tools">
-            <label class="list-search">
+            <div class="list-search">
                 <input type="search" class="text-input" autocomplete="off">
-            </label>
+                <div class="search-help">
+                    <button type="button" aria-label="Как работает поиск">?</button>
+                    <div class="search-hint" role="tooltip" hidden></div>
+                </div>
+            </div>
             <label class="list-sort">
                 Сортировка
                 <select class="text-input">

@@ -830,13 +830,55 @@ import { selectItems } from './library-list.js';
         }
     }
 
+    function setupSearchHelp(help, containerId, isDeckList) {
+        const button = help.querySelector('button');
+        const hint = help.querySelector('[role="tooltip"]');
+        hint.id = containerId + 'SearchHint';
+        button.setAttribute('aria-describedby', hint.id);
+        hint.textContent = isDeckList
+            ? 'Ищите по названию колоды и ключевым словам её карточек, например «биология клетка». '
+            : 'Ищите по теме и ключевым словам карточки, например «ядро клетка». ';
+        hint.append('Разделяйте слова пробелом. Нужны все слова, можно вводить их частично и в любом порядке.');
+
+        function closeOnEscape(event) {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                hide();
+            }
+        }
+
+        function show() {
+            hint.hidden = false;
+            const bounds = help.getBoundingClientRect();
+            const below = window.innerHeight - bounds.bottom;
+            hint.classList.toggle('above', below < hint.offsetHeight && bounds.top > below);
+            document.addEventListener('keydown', closeOnEscape);
+        }
+
+        function hide() {
+            hint.hidden = true;
+            document.removeEventListener('keydown', closeOnEscape);
+        }
+
+        help.addEventListener('pointerenter', event => {
+            if (event.pointerType !== 'touch') show();
+        });
+        help.addEventListener('pointerleave', () => {
+            if (!button.matches(':focus-visible')) hide();
+        });
+        button.addEventListener('focus', show);
+        button.addEventListener('blur', hide);
+        button.addEventListener('click', show);
+    }
+
     function createList(containerId, searchLabel, emptyMessage, refresh) {
         const container = $(containerId);
         const tools = $('listTools').content.firstElementChild.cloneNode(true);
         const search = tools.querySelector('input');
         const sort = tools.querySelector('select');
         const isDeckList = containerId === 'decksContainer';
-        search.placeholder = isDeckList ? 'Поиск по названию колоды' : 'Поиск по теме или ключевому слову';
+        setupSearchHelp(tools.querySelector('.search-help'), containerId, isDeckList);
+        search.placeholder = isDeckList ? 'Название или ключевые слова' : 'Тема или ключевые слова';
         search.setAttribute('aria-label', searchLabel);
         search.setAttribute('aria-controls', containerId);
         sort.setAttribute('aria-controls', containerId);
@@ -879,7 +921,7 @@ import { selectItems } from './library-list.js';
                 return;
             }
 
-            const matches = selectItems(items, search.value, sort.value);
+            const matches = selectItems(items, search.value, sort.value, isDeckList ? state.library.cards : undefined);
             if (!matches.length) {
                 const empty = emptyBox(isDeckList ? 'Колоды не найдены' : 'Карточки не найдены');
                 empty.setAttribute('role', 'status');
@@ -902,7 +944,7 @@ import { selectItems } from './library-list.js';
         return { render, setScope };
     }
 
-    const decks = createList('decksContainer', 'Поиск колод по названию',
+    const decks = createList('decksContainer', 'Поиск колод по названию или ключевым словам карточек',
         'Колод пока нет. Создайте первую колоду, чтобы организовать карточки по темам.', renderDecks);
     const libraryCards = createList('cardsContainer', 'Поиск карточек в библиотеке по теме или ключевому слову',
         'В библиотеке пока нет карточек. Загрузите материал и сгенерируйте первую карточку.', renderLibraryCards);
