@@ -238,6 +238,102 @@ public sealed class SqliteLibraryStoreTests : IDisposable
         Assert.Empty(library.Decks.Single(deck => deck.Id == secondDeck.Id).CardIds);
     }
 
+    [Fact]
+    public async Task GetLibrary_ReturnsUniqueKeywordsAcrossAllCards()
+    {
+        var store = new SqliteLibraryStore(DatabasePath);
+        await store.SaveCardAsync(
+            new CardDraft("Первая", "Кратко", "Подробно", ["Задание"], ["конденсация", "вода"]),
+            []);
+        await store.SaveCardAsync(
+            new CardDraft("Вторая", "Кратко", "Подробно", ["Задание"], ["Вода", "осадки"]),
+            []);
+
+        var library = await store.GetLibraryAsync();
+
+        Assert.Equal(["конденсация", "вода", "осадки"], library.Keywords);
+    }
+
+    [Fact]
+    public async Task SearchLibrary_FiltersByQueryAcrossFieldsCaseInsensitive()
+    {
+        var store = new SqliteLibraryStore(DatabasePath);
+        var math = await store.SaveCardAsync(
+            new CardDraft(
+                "Производная функции",
+                "Скорость изменения функции",
+                "Предел отношения приращений",
+                ["Найдите производную"],
+                ["предел", "касательная"]),
+            []);
+        var water = await store.SaveCardAsync(
+            new CardDraft(
+                "Круговорот воды",
+                "Вода переходит между состояниями",
+                "Испарение и конденсация",
+                ["Опишите этапы круговорота"],
+                ["испарение", "конденсация"]),
+            []);
+        Assert.NotNull(math);
+        Assert.NotNull(water);
+
+        Assert.Equal([math.Id], (await store.SearchLibraryAsync(new LibraryFilter(Query: "ПРОИЗВОДНАЯ")))!.Cards.Select(card => card.Id));
+        Assert.Equal([water.Id], (await store.SearchLibraryAsync(new LibraryFilter(Query: "конденсация")))!.Cards.Select(card => card.Id));
+        Assert.Equal([water.Id], (await store.SearchLibraryAsync(new LibraryFilter(Query: "этапы")))!.Cards.Select(card => card.Id));
+        Assert.Equal([math.Id], (await store.SearchLibraryAsync(new LibraryFilter(Query: "скорость изменения")))!.Cards.Select(card => card.Id));
+        Assert.Empty((await store.SearchLibraryAsync(new LibraryFilter(Query: "вода производная")))!.Cards);
+        Assert.Equal([math.Id, water.Id], (await store.SearchLibraryAsync(new LibraryFilter(Query: "   ")))!.Cards.Select(card => card.Id));
+    }
+
+    [Fact]
+    public async Task SearchLibrary_FiltersByDeckKeywordAndCombines()
+    {
+        var store = new SqliteLibraryStore(DatabasePath);
+        var firstDeck = await store.CreateDeckAsync("Первая");
+        var secondDeck = await store.CreateDeckAsync("Вторая");
+        var mathInFirst = await store.SaveCardAsync(
+            new CardDraft("Математика", "Кратко", "Подробно", ["Задание"], ["математика"]),
+            [firstDeck.Id]);
+        var physicsInFirst = await store.SaveCardAsync(
+            new CardDraft("Физика", "Кратко", "Подробно", ["Задание"], ["физика"]),
+            [firstDeck.Id]);
+        var mathInSecond = await store.SaveCardAsync(
+            new CardDraft("Математика", "Кратко", "Подробно", ["Задание"], ["математика"]),
+            [secondDeck.Id]);
+        Assert.NotNull(mathInFirst);
+        Assert.NotNull(physicsInFirst);
+        Assert.NotNull(mathInSecond);
+
+        var byDeck = await store.SearchLibraryAsync(new LibraryFilter(DeckId: firstDeck.Id));
+        Assert.NotNull(byDeck);
+        Assert.Equal([mathInFirst.Id, physicsInFirst.Id], byDeck.Cards.Select(card => card.Id));
+        Assert.Equal(2, byDeck.Decks.Count);
+        Assert.Equal(["математика", "физика"], byDeck.Keywords);
+
+        var byKeyword = await store.SearchLibraryAsync(new LibraryFilter(Keyword: "МАТЕМАТИКА"));
+        Assert.NotNull(byKeyword);
+        Assert.Equal([mathInFirst.Id, mathInSecond.Id], byKeyword.Cards.Select(card => card.Id));
+
+        var combined = await store.SearchLibraryAsync(new LibraryFilter(
+            Query: "математика",
+            DeckId: firstDeck.Id,
+            Keyword: "математика"));
+        Assert.NotNull(combined);
+        Assert.Equal([mathInFirst.Id], combined.Cards.Select(card => card.Id));
+
+        var partialKeyword = await store.SearchLibraryAsync(new LibraryFilter(Keyword: "матем"));
+        Assert.NotNull(partialKeyword);
+        Assert.Empty(partialKeyword.Cards);
+
+        var noMatches = await store.SearchLibraryAsync(new LibraryFilter(Query: "нет такого слова"));
+        Assert.NotNull(noMatches);
+        Assert.Empty(noMatches.Cards);
+        Assert.Equal(2, noMatches.Decks.Count);
+        Assert.Equal(["математика", "физика"], noMatches.Keywords);
+
+        Assert.Null(await store.SearchLibraryAsync(new LibraryFilter(DeckId: Guid.NewGuid())));
+    }
+
     private static CardDraft CreateDraft(string topic, string keyword)
     {
         return new CardDraft(

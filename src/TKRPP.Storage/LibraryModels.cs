@@ -20,5 +20,14 @@ public sealed record CardDraft(
     IReadOnlyList<string> Tasks,
     IReadOnlyList<string> Keywords);
 
-/// <summary>Полный снимок локальной библиотеки.</summary>
-public sealed record LibrarySnapshot(IReadOnlyList<Deck> Decks, IReadOnlyList<Card> Cards);
+/// <summary>Параметры поиска и фильтрации карточек библиотеки.</summary>
+public sealed record LibraryFilter(string? Query = null, Guid? DeckId = null, string? Keyword = null);
+
+/// <summary>
+/// Снимок локальной библиотеки. <see cref="Keywords"/> содержит уникальные
+/// ключевые слова всех карточек и не зависит от применённых фильтров.
+/// </summary>
+public sealed record LibrarySnapshot(
+    IReadOnlyList<Deck> Decks,
+    IReadOnlyList<Card> Cards,
+    IReadOnlyList<string> Keywords);

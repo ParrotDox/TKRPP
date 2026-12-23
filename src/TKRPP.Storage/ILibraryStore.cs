@@ -9,6 +9,15 @@ public interface ILibraryStore
     /// <summary>Возвращает снимок всех колод и карточек.</summary>
     Task<LibrarySnapshot> GetLibraryAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Возвращает снимок библиотеки с карточками, отфильтрованными по запросу.
+    /// Колоды и список ключевых слов всегда возвращаются полностью.
+    /// Возвращает <see langword="null"/>, если указанная колода не найдена.
+    /// </summary>
+    Task<LibrarySnapshot?> SearchLibraryAsync(
+        LibraryFilter filter,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Создаёт пустую колоду с заданным названием.</summary>
     Task<Deck> CreateDeckAsync(string name, CancellationToken cancellationToken = default);
 

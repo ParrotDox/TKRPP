@@ -25,6 +25,61 @@ public sealed class LibraryApiTests
         Assert.NotNull(library);
         Assert.Empty(library.Decks);
         Assert.Empty(library.Cards);
+        Assert.Empty(library.Keywords);
+    }
+
+    [Fact]
+    public async Task GetLibrary_SearchAndFilters_ReturnFilteredCardsAndFullFacets()
+    {
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClient();
+        var firstDeck = await CreateDeckAsync(client, "Первая");
+        var secondDeck = await CreateDeckAsync(client, "Вторая");
+        var math = await SaveCardAsync(client, "Производная функции", "предел", [firstDeck.Id]);
+        var water = await SaveCardAsync(client, "Круговорот воды", "конденсация", [secondDeck.Id]);
+
+        var byQuery = await GetLibraryAsync(client, "?q=" + Uri.EscapeDataString("ПРОИЗВОДНАЯ"));
+        Assert.Equal([math.Id], byQuery.Cards.Select(card => card.Id));
+        Assert.Equal(2, byQuery.Decks.Count);
+        Assert.Equal(["предел", "вода", "конденсация"], byQuery.Keywords);
+
+        var byKeyword = await GetLibraryAsync(client, "?keyword=" + Uri.EscapeDataString("КОНДЕНСАЦИЯ"));
+        Assert.Equal([water.Id], byKeyword.Cards.Select(card => card.Id));
+
+        var byDeck = await GetLibraryAsync(client, $"?deckId={firstDeck.Id:D}");
+        Assert.Equal([math.Id], byDeck.Cards.Select(card => card.Id));
+
+        var combined = await GetLibraryAsync(
+            client,
+            $"?deckId={firstDeck.Id:D}&q={Uri.EscapeDataString("производная")}&keyword={Uri.EscapeDataString("предел")}");
+        Assert.Equal([math.Id], combined.Cards.Select(card => card.Id));
+
+        var emptyQuery = await GetLibraryAsync(client, "?q=%20%20&keyword=%20");
+        Assert.Equal([math.Id, water.Id], emptyQuery.Cards.Select(card => card.Id));
+
+        var noMatches = await GetLibraryAsync(client, "?q=" + Uri.EscapeDataString("нет совпадений"));
+        Assert.Empty(noMatches.Cards);
+        Assert.Equal(2, noMatches.Decks.Count);
+        Assert.Equal(["предел", "вода", "конденсация"], noMatches.Keywords);
+    }
+
+    [Fact]
+    public async Task GetLibrary_InvalidFilters_ReturnValidationOrNotFound()
+    {
+        using var factory = new TestWebApplicationFactory();
+        using var client = factory.CreateClient();
+
+        var invalidDeck = await client.GetAsync("/api/v1/library?deckId=not-a-uuid");
+        await AssertErrorAsync(invalidDeck, HttpStatusCode.BadRequest, ApiErrorCodes.Validation);
+
+        var longQuery = await client.GetAsync($"/api/v1/library?q={new string('а', 201)}");
+        await AssertErrorAsync(longQuery, HttpStatusCode.BadRequest, ApiErrorCodes.Validation);
+
+        var longKeyword = await client.GetAsync($"/api/v1/library?keyword={new string('а', 101)}");
+        await AssertErrorAsync(longKeyword, HttpStatusCode.BadRequest, ApiErrorCodes.Validation);
+
+        var missingDeck = await client.GetAsync($"/api/v1/library?deckId={Guid.NewGuid():D}");
+        await AssertErrorAsync(missingDeck, HttpStatusCode.NotFound, ApiErrorCodes.NotFound);
     }
 
     [Fact]
@@ -380,14 +435,23 @@ public sealed class LibraryApiTests
         return (await response.Content.ReadFromJsonAsync<DeckResponse>())!;
     }
 
-    private static async Task<CardResponse> SaveCardAsync(
+    private static Task<CardResponse> SaveCardAsync(
         HttpClient client,
         string topic,
         IReadOnlyList<Guid> deckIds)
     {
+        return SaveCardAsync(client, topic, "ключ", deckIds);
+    }
+
+    private static async Task<CardResponse> SaveCardAsync(
+        HttpClient client,
+        string topic,
+        string keyword,
+        IReadOnlyList<Guid> deckIds)
+    {
         var response = await client.PostAsJsonAsync("/api/v1/cards", new
         {
-            draft = CreateDraftPayload(topic, "ключ"),
+            draft = CreateDraftPayload(topic, keyword),
             deckIds
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -436,9 +500,14 @@ public sealed class LibraryApiTests
         return await client.PutAsync(url, new StringContent(json, Encoding.UTF8, "application/json"));
     }
 
-    private static async Task<LibraryResponse> GetLibraryAsync(HttpClient client)
+    private static Task<LibraryResponse> GetLibraryAsync(HttpClient client)
     {
-        var response = await client.GetAsync("/api/v1/library");
+        return GetLibraryAsync(client, string.Empty);
+    }
+
+    private static async Task<LibraryResponse> GetLibraryAsync(HttpClient client, string query)
+    {
+        var response = await client.GetAsync("/api/v1/library" + query);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<LibraryResponse>(JsonOptions))!;
     }

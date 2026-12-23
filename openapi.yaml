@@ -117,14 +117,53 @@ paths:
     get:
       summary: "Получить колоды и карточки"
       operationId: "getLibrary"
-      description: "US-0N, US-01-03. Возвращает полный снимок локальной библиотеки. Клиент открывает карточки по id и отображает карточки колоды в порядке cardIds."
+      description: "US-0N, US-01-03, US-04-01, US-01-05. Возвращает снимок локальной библиотеки. Без параметров возвращает все колоды и карточки. Параметры q, deckId и keyword комбинируются по И и фильтруют только массив cards; decks и keywords всегда возвращаются полностью. Клиент открывает карточки по id и отображает карточки колоды в порядке cardIds."
+      parameters:
+        - name: "q"
+          in: "query"
+          required: false
+          description: "Поисковая строка до 200 символов. Без учёта регистра, включая кириллицу. Разбивается на слова; каждое слово должно встретиться в topic, summary, conspect, tasks или keywords карточки."
+          schema:
+            type: "string"
+            maxLength: 200
+        - name: "deckId"
+          in: "query"
+          required: false
+          description: "Фильтр по колоде: возвращаются только карточки из указанной колоды. Невалидный UUID возвращает 400, несуществующая колода – 404."
+          schema:
+            $ref: "#/components/schemas/Id"
+        - name: "keyword"
+          in: "query"
+          required: false
+          description: "Фильтр по ключевому слову карточки: точное совпадение без учёта регистра, до 100 символов."
+          schema:
+            type: "string"
+            maxLength: 100
       responses:
         "200":
-          description: "Снимок библиотеки. Пустая библиотека возвращает два пустых массива."
+          description: "Снимок библиотеки. Пустая библиотека возвращает пустые массивы decks, cards и keywords. При активных фильтрах cards содержит только подходящие карточки, а decks и keywords остаются полными."
           content:
             "application/json":
               schema:
                 $ref: "#/components/schemas/Library"
+        "400":
+          description: "ERR_VALIDATION – Невалидный UUID колоды или превышена длина q/keyword."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error: "ERR_VALIDATION"
+                message: "Проверьте обязательные поля, длину и формат значений."
+        "404":
+          description: "ERR_NOT_FOUND – Колода из параметра deckId не найдена."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ApiError"
+              example:
+                error: "ERR_NOT_FOUND"
+                message: "Колода или карточка не найдена."
         "500":
           description: "ERR_INTERNAL – Внутренняя ошибка сервера."
           content:
@@ -518,7 +557,7 @@ components:
     Library:
       type: "object"
       additionalProperties: false
-      required: ["decks","cards"]
+      required: ["decks","cards","keywords"]
       properties:
         decks:
           type: "array"
@@ -528,6 +567,13 @@ components:
           type: "array"
           items:
             $ref: "#/components/schemas/Card"
+        keywords:
+          type: "array"
+          description: "Уникальные ключевые слова всех карточек библиотеки без учёта регистра. Не зависят от применённых фильтров и используются для выпадающего фильтра."
+          items:
+            type: "string"
+            minLength: 1
+            example: "конденсация"
     ApiError:
       type: "object"
       additionalProperties: false

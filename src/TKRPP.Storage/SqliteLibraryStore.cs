@@ -131,7 +131,44 @@ public sealed class SqliteLibraryStore : ILibraryStore
             .Select(deck => deck with { CardIds = deckCardIds[deck.Id] })
             .ToList();
 
-        return new LibrarySnapshot(resultDecks, cards);
+        return new LibrarySnapshot(resultDecks, cards, CollectKeywords(cards));
+    }
+
+    public async Task<LibrarySnapshot?> SearchLibraryAsync(
+        LibraryFilter filter,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+
+        var library = await GetLibraryAsync(cancellationToken);
+        IEnumerable<Card> cards = library.Cards;
+
+        if (filter.DeckId is { } deckId)
+        {
+            var deck = library.Decks.FirstOrDefault(item => item.Id == deckId);
+            if (deck is null)
+            {
+                return null;
+            }
+
+            var deckCardIds = deck.CardIds.ToHashSet();
+            cards = cards.Where(card => deckCardIds.Contains(card.Id));
+        }
+
+        var tokens = SplitQuery(filter.Query);
+        var keyword = filter.Keyword?.Trim();
+        if (tokens.Count > 0)
+        {
+            cards = cards.Where(card => MatchesAllTokens(card, tokens));
+        }
+
+        if (!string.IsNullOrEmpty(keyword))
+        {
+            cards = cards.Where(card => card.Keywords.Any(
+                item => string.Equals(item, keyword, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        return library with { Cards = cards.ToArray() };
     }
 
     public async Task<Deck> CreateDeckAsync(string name, CancellationToken cancellationToken = default)
@@ -384,6 +421,56 @@ public sealed class SqliteLibraryStore : ILibraryStore
             if (seen.Add(id))
             {
                 result.Add(id);
+            }
+        }
+
+        return result;
+    }
+
+    private static IReadOnlyList<string> SplitQuery(string? query)
+    {
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            return [];
+        }
+
+        return query.Split(
+            (char[]?)null,
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    }
+
+    private static bool MatchesAllTokens(Card card, IReadOnlyList<string> tokens)
+    {
+        foreach (var token in tokens)
+        {
+            if (!ContainsToken(card, token))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool ContainsToken(Card card, string token) =>
+        card.Topic.Contains(token, StringComparison.OrdinalIgnoreCase)
+        || card.Summary.Contains(token, StringComparison.OrdinalIgnoreCase)
+        || card.Conspect.Contains(token, StringComparison.OrdinalIgnoreCase)
+        || card.Tasks.Any(task => task.Contains(token, StringComparison.OrdinalIgnoreCase))
+        || card.Keywords.Any(keyword => keyword.Contains(token, StringComparison.OrdinalIgnoreCase));
+
+    private static IReadOnlyList<string> CollectKeywords(IEnumerable<Card> cards)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var result = new List<string>();
+        foreach (var card in cards)
+        {
+            foreach (var keyword in card.Keywords)
+            {
+                if (seen.Add(keyword))
+                {
+                    result.Add(keyword);
+                }
             }
         }
 

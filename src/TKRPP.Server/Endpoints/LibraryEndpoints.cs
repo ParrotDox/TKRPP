@@ -28,13 +28,52 @@ public static class LibraryEndpoints
     }
 
     private static async Task<IResult> GetLibraryAsync(
+        HttpContext context,
         ILibraryStore store,
         CancellationToken cancellationToken)
     {
-        var library = await store.GetLibraryAsync(cancellationToken);
+        var query = context.Request.Query;
+        var search = query["q"].ToString().Trim();
+        var keyword = query["keyword"].ToString().Trim();
+        var deckIdValue = query["deckId"].ToString().Trim();
+
+        if (search.Length > 200 || keyword.Length > 100)
+        {
+            return ApiErrors.Validation();
+        }
+
+        Guid? deckId = null;
+        if (deckIdValue.Length > 0)
+        {
+            if (!TryParseUuid(deckIdValue, out var parsedDeckId))
+            {
+                return ApiErrors.Validation();
+            }
+
+            deckId = parsedDeckId;
+        }
+
+        LibrarySnapshot? library;
+        if (search.Length == 0 && keyword.Length == 0 && deckId is null)
+        {
+            library = await store.GetLibraryAsync(cancellationToken);
+        }
+        else
+        {
+            library = await store.SearchLibraryAsync(
+                new LibraryFilter(search, deckId, keyword),
+                cancellationToken);
+        }
+
+        if (library is null)
+        {
+            return ApiErrors.NotFound();
+        }
+
         return Results.Ok(new LibraryResponse(
             library.Decks.Select(ToResponse).ToArray(),
-            library.Cards.Select(ToResponse).ToArray()));
+            library.Cards.Select(ToResponse).ToArray(),
+            library.Keywords.ToArray()));
     }
 
     private static async Task<IResult> CreateDeckAsync(

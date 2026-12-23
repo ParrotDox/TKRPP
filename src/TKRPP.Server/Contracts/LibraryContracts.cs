@@ -10,7 +10,10 @@ public sealed record CardResponse(
     IReadOnlyList<string> Tasks,
     IReadOnlyList<string> Keywords);
 
-public sealed record LibraryResponse(IReadOnlyList<DeckResponse> Decks, IReadOnlyList<CardResponse> Cards);
+public sealed record LibraryResponse(
+    IReadOnlyList<DeckResponse> Decks,
+    IReadOnlyList<CardResponse> Cards,
+    IReadOnlyList<string> Keywords);
 
 public sealed record DeckCreateRequest(string? Name);
 
